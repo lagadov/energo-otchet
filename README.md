@@ -52,6 +52,7 @@ docker compose up --build
 за пет електромера, за да има история веднага.
 
 Проверка от край до край (Linux, macOS или Git Bash на Windows): `bash scripts/proverka-sistema.sh`.
+Тест под натоварване (таван на закъснението): `node scripts/natovarvane.mjs`.
 Спиране: `docker compose down` (с `-v` се изтрива и базата).
 
 ### Разработка без контейнери

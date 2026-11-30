@@ -30,6 +30,25 @@ class TestChasove(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "ред 3"):
             po_etapi(redove)
 
+    def test_latinsko_e_e_greshka(self):
+        with self.assertRaisesRegex(ValueError, "непознат етап"):
+            po_etapi([{"етап": "E1", "начало": "10:00", "край": "11:00"}])
+
+    def test_zastapvane(self):
+        redove = [
+            {"дата": "2026-11-26", "етап": "Е1", "начало": "12:06", "край": "16:30"},
+            {"дата": "2026-11-26", "етап": "Е1", "начало": "12:50", "край": "14:20"},
+        ]
+        with self.assertRaisesRegex(ValueError, "застъпва"):
+            po_etapi(redove)
+
+    def test_razlichni_dni_ne_se_zastapvat(self):
+        redove = [
+            {"дата": "2026-11-26", "етап": "Е1", "начало": "12:06", "край": "16:30"},
+            {"дата": "2026-11-27", "етап": "Е1", "начало": "12:50", "край": "14:20"},
+        ]
+        self.assertEqual(dict(po_etapi(redove)), {"Е1": 5.9})
+
 
 if __name__ == "__main__":
     unittest.main()

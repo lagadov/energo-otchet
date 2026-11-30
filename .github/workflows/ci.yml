@@ -71,6 +71,15 @@ jobs:
       - name: Проверка от край до край
         run: bash scripts/proverka-sistema.sh
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Допълнително изискване — таван на закъснението (p95 ≤ 100 ms при 100 показания/с)
+        run: node scripts/natovarvane.mjs
+        env:
+          IZHOD: natovarvane-rezultat.json
+
       - name: Логове при неуспех
         if: failure()
         run: docker compose logs
@@ -101,6 +110,7 @@ jobs:
           path: |
             sbom-usluga.cdx.json
             sbom-tablo.cdx.json
+            natovarvane-rezultat.json
             obrazi.tar.gz
           retention-days: 14
 
