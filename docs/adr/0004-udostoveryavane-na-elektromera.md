@@ -3,7 +3,7 @@
 - **Състояние:** прието
 - **Доказателство:** тестовете в `usluga/test/udostoveryavane.test.ts` падат преди поправката —
   [run 47928115494](https://github.com/lagadov/energo-otchet/actions/runs/47928115494) —
-  и минават след нея (run след поправката: _попълва се_).
+  и минават след нея — [run 47933669010](https://github.com/lagadov/energo-otchet/actions/runs/47933669010). Двата run-а са проверени през API-то на GitHub: първият е паднал на стъпката `npm test`, вторият е минал изцяло.
 - **Дата:** 2026-12-07
 - **Заплахи:** S1 + T1 от [stride.md](../e2/stride.md) — първи ред по последствие
 
