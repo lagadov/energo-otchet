@@ -72,6 +72,9 @@ jobs:
       - name: Проверка от край до край
         run: bash scripts/proverka-sistema.sh
 
+      - name: Надеждност — рестарт след срив на услугата
+        run: bash scripts/proverka-restart.sh
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
