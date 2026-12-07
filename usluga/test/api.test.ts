@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePamet } from "../src/hranilishte/pamet.js";
+import { kluchNaElektromer } from "../src/udostoveryavane.js";
+
+const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
 
 const SEGA = new Date("2026-11-27T12:00:00Z");
 
 async function prilozhenie() {
   const hranilishte = new HranilishtePamet();
-  const app = await sazdaiPrilozhenie({ hranilishte, chasovnik: () => SEGA });
+  const app = await sazdaiPrilozhenie({ hranilishte, kluchTaina: TAINA, chasovnik: () => SEGA });
   return { app, hranilishte };
 }
 
 const pokazanie = (vreme: string, energiyaWh: number) => ({
   method: "POST" as const,
   url: "/api/pokazaniya",
+  headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, "EM-0001")}` },
   payload: { elektromerId: "EM-0001", vreme, energiyaWh },
 });
 
@@ -156,5 +160,11 @@ describe("API", () => {
     expect(r.statusCode).toBe(400);
     const ok = await ctx.app.inject({ method: "GET", url: "/api/signali?limit=5" });
     expect(ok.statusCode).toBe(200);
+  });
+
+  it("услугата отказва да тръгне без тайна или с къса тайна", async () => {
+    const hranilishte = new HranilishtePamet();
+    await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "" })).rejects.toThrow(/тайната/i);
+    await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "SMENI_ME" })).rejects.toThrow(/тайната/i);
   });
 });

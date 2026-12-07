@@ -3,13 +3,27 @@
 //   и нито едно не е отказано.
 // Пуска се срещу работеща система:  node scripts/natovarvane.mjs
 // Настройки (по избор): ADRES, SKOROST (заявки/с), SEKUNDI, PRAG_P95_MS, IZHOD (файл за резултата).
-import { writeFileSync } from "node:fs";
+import { createHmac } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const ADRES = process.env.ADRES ?? "http://localhost:3000";
 const SKOROST = Number(process.env.SKOROST ?? 100);
 const SEKUNDI = Number(process.env.SEKUNDI ?? 30);
 const PRAG_P95_MS = Number(process.env.PRAG_P95_MS ?? 100);
 const IZHOD = process.env.IZHOD ?? "natovarvane-rezultat.json";
+
+// Тайната за ключовете (ADR-0004): от средата, иначе от .env в текущата папка.
+function vzemiTaina() {
+  if (process.env.KLUCH_TAINA) return process.env.KLUCH_TAINA;
+  if (existsSync(".env")) {
+    const red = readFileSync(".env", "utf8").split(/\r?\n/).find((r) => r.startsWith("KLUCH_TAINA="));
+    if (red) return red.slice("KLUCH_TAINA=".length).trim();
+  }
+  console.error("Липсва KLUCH_TAINA (в средата или в .env).");
+  process.exit(1);
+}
+const KLUCH_TAINA = vzemiTaina();
+const kluch = (id) => createHmac("sha256", KLUCH_TAINA).update(id).digest("hex");
 
 // 100 отделни електромера (EM-8000…EM-8099), всеки праща веднъж в секунда — както истински уреди.
 // Енергията е секундите от 1970 г.: винаги расте, дори между отделни пускания срещу същата база,
@@ -30,7 +44,7 @@ async function izprati(elektromerId) {
   try {
     const r = await fetch(`${ADRES}/api/pokazaniya`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", authorization: `Bearer ${kluch(elektromerId)}` },
       body: tyalo,
     });
     await r.arrayBuffer();

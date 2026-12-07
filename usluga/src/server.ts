@@ -9,7 +9,14 @@ if (!DATABASE_URL) {
 const PORT = Number(process.env.PORT ?? 3000);
 
 const hranilishte = new HranilishtePostgres(DATABASE_URL);
-const app = await sazdaiPrilozhenie({ hranilishte, logger: true });
+const app = await sazdaiPrilozhenie({
+  hranilishte,
+  kluchTaina: process.env.KLUCH_TAINA ?? "",
+  logger: true,
+}).catch((e: Error) => {
+  console.error(`Услугата не тръгва: ${e.message}`);
+  process.exit(1);
+});
 
 // Спокойно спиране: Docker изпраща SIGTERM при `docker compose down`.
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

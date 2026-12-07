@@ -28,6 +28,7 @@ services:
     image: energo-otchet/usluga:local
     environment:
       DATABASE_URL: postgres://energo_app:${APP_DB_PASSWORD}@baza:5432/energo
+      KLUCH_TAINA: ${KLUCH_TAINA:?Липсва KLUCH_TAINA в .env}
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:
@@ -39,6 +40,7 @@ services:
     command: ["node", "usluga/dist/simulator.js"]
     environment:
       USLUGA_URL: http://usluga:3000
+      KLUCH_TAINA: ${KLUCH_TAINA:?Липсва KLUCH_TAINA в .env}
       BROI_ELEKTROMERI: "5"
       INTERVAL_MS: "1000"
     # Здрав е, когато вижда услугата, към която праща. Нужно е и за `docker compose up --wait`,

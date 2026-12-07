@@ -3,6 +3,7 @@ import type { Pokazanie } from "../dogovor.js";
 import type { Hranilishte } from "../hranilishte/tip.js";
 import { proveriPokazanie } from "./pravila.js";
 import type { ModulSignali } from "./signali.js";
+import { proveriKluch } from "../udostoveryavane.js";
 
 type Izhod = { kod: 201 | 409 | 422; tialo: { status: string } | { greshka: string } };
 
@@ -12,6 +13,7 @@ export async function marshrutiPriemane(
   hranilishte: Hranilishte,
   signali: ModulSignali,
   chasovnik: () => Date,
+  kluchTaina: string,
 ) {
   app.post<{ Body: Pokazanie }>(
     "/api/pokazaniya",
@@ -24,12 +26,20 @@ export async function marshrutiPriemane(
             type: "object",
             properties: { status: { type: "string" } },
           },
+          401: { $ref: "Greshka#" },
           409: { $ref: "Greshka#" },
           422: { $ref: "Greshka#" },
         },
       },
     },
     async (req, reply) => {
+      // Пълно посредничество (ADR-0004): всяко показание минава през проверка на ключа,
+      // преди да се прочете или запише каквото и да е.
+      if (!proveriKluch(kluchTaina, req.body.elektromerId, req.headers.authorization)) {
+        req.log.warn({ elektromerId: req.body.elektromerId }, "отказано: липсващ или грешен ключ");
+        return reply.code(401).send({ greshka: "Липсващ или грешен ключ на електромера." });
+      }
+
       // Времето се свежда до милисекунди: толкова различава JavaScript. Иначе база с
       // микросекунди би видяла два различни момента там, където правилата виждат един.
       const novo: Pokazanie = { ...req.body, vreme: new Date(req.body.vreme).toISOString() };

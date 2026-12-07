@@ -5,15 +5,28 @@ import type { Hranilishte } from "./hranilishte/tip.js";
 import { marshrutiOtcheti } from "./moduli/otcheti.js";
 import { marshrutiPriemane } from "./moduli/priemane.js";
 import { marshrutiSignali, sazdaiSignali } from "./moduli/signali.js";
+import { MIN_DALZHINA_TAINA } from "./udostoveryavane.js";
 
 export interface Nastroiki {
   hranilishte: Hranilishte;
+  /** Обща тайна, от която се извеждат ключовете на електромерите (ADR-0004). */
+  kluchTaina: string;
   chasovnik?: () => Date;
   logger?: FastifyServerOptions["logger"];
 }
 
 /** Сглобява приложението. Хранилището се подава отвън — така тестовете ползват това в паметта. */
-export async function sazdaiPrilozhenie({ hranilishte, chasovnik = () => new Date(), logger = false }: Nastroiki) {
+export async function sazdaiPrilozhenie({
+  hranilishte,
+  kluchTaina,
+  chasovnik = () => new Date(),
+  logger = false,
+}: Nastroiki) {
+  // Безопасно поведение при отказ: без достатъчно дълга тайна услугата не тръгва,
+  // вместо да приема показания без проверка.
+  if (!kluchTaina || kluchTaina.length < MIN_DALZHINA_TAINA) {
+    throw new Error(`Тайната за ключовете на електромерите липсва или е по-къса от ${MIN_DALZHINA_TAINA} знака.`);
+  }
   const app = Fastify({
     logger,
     // По подразбиране Fastify тихо поправя входа: изрязва непознатите полета и превръща
@@ -39,7 +52,7 @@ export async function sazdaiPrilozhenie({ hranilishte, chasovnik = () => new Dat
   });
 
   const signali = sazdaiSignali(hranilishte);
-  await marshrutiPriemane(app, hranilishte, signali, chasovnik);
+  await marshrutiPriemane(app, hranilishte, signali, chasovnik, kluchTaina);
   await marshrutiOtcheti(app, hranilishte);
   await marshrutiSignali(app, hranilishte);
 

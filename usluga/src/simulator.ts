@@ -1,11 +1,14 @@
 // Симулатор на електромери: изпраща показания към услугата, както биха го правили истински уреди.
 // Времето е ускорено: всяка стъпка е 15 минути симулирано време, изпратени на всеки INTERVAL_MS.
 import type { Pokazanie } from "./dogovor.js";
+import { kluchNaElektromer } from "./udostoveryavane.js";
 
 const USLUGA_URL = process.env.USLUGA_URL ?? "http://localhost:3000";
 const BROI = Number(process.env.BROI_ELEKTROMERI ?? 5);
 const INTERVAL_MS = Number(process.env.INTERVAL_MS ?? 2000);
 const STAPKA_MS = 15 * 60 * 1000;
+// Симулаторът представя и петте уреда, затова знае общата тайна (цената е в ADR-0004).
+const KLUCH_TAINA = process.env.KLUCH_TAINA ?? "";
 /** Вероятност за умишлено необичайно показание — за да има какво да показват сигналите. */
 const SHANS_SKOK = 0.01;
 const SHANS_NAMALYAVASHTO = 0.005;
@@ -50,7 +53,10 @@ async function izprati(p: Pokazanie): Promise<void> {
   try {
     const r = await fetch(`${USLUGA_URL}/api/pokazaniya`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${kluchNaElektromer(KLUCH_TAINA, p.elektromerId)}`,
+      },
       body: JSON.stringify(p),
     });
     if (r.status !== 201) {

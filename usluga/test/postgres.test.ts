@@ -3,8 +3,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePostgres } from "../src/hranilishte/postgres.js";
+import { kluchNaElektromer } from "../src/udostoveryavane.js";
 
 const URL = process.env.TEST_DATABASE_URL;
+const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
 
 describe.skipIf(!URL)("PostgreSQL", () => {
   let hranilishte: HranilishtePostgres;
@@ -14,7 +16,11 @@ describe.skipIf(!URL)("PostgreSQL", () => {
 
   beforeAll(async () => {
     hranilishte = new HranilishtePostgres(URL!);
-    app = await sazdaiPrilozhenie({ hranilishte, chasovnik: () => new Date("2100-01-01T00:00:00Z") });
+    app = await sazdaiPrilozhenie({
+      hranilishte,
+      kluchTaina: TAINA,
+      chasovnik: () => new Date("2100-01-01T00:00:00Z"),
+    });
   });
   afterAll(async () => {
     await app.close();
@@ -27,6 +33,7 @@ describe.skipIf(!URL)("PostgreSQL", () => {
       app.inject({
         method: "POST",
         url: "/api/pokazaniya",
+        headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, id)}` },
         payload: {
           elektromerId: id,
           vreme: new Date(nachalo + i * 15 * 60_000).toISOString(),

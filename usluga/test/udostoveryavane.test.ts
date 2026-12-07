@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePamet } from "../src/hranilishte/pamet.js";
 
-const TAINA = "taina-samo-za-testove";
+// След поправката тайната трябва да е поне 32 знака (безопасно при отказ) — променена е само тя.
+const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
 const SEGA = new Date("2026-11-27T12:00:00Z");
 
 /** Ключът на електромер според ADR-0004: HMAC-SHA256(тайна, номер). */

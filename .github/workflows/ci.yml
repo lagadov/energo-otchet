@@ -61,6 +61,7 @@ jobs:
         run: |
           echo "POSTGRES_PASSWORD=ci-$(openssl rand -hex 12)" >> .env
           echo "APP_DB_PASSWORD=ci-$(openssl rand -hex 12)" >> .env
+          echo "KLUCH_TAINA=$(openssl rand -hex 32)" >> .env
 
       - name: Изграждане на образите
         run: docker compose build

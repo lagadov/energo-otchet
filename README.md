@@ -40,6 +40,11 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 docker compose up --build
 ```
 
+Преди първото пускане смени в `.env` **и трите** стойности: двете пароли и `KLUCH_TAINA`
+(поне 32 знака; командата за създаване е в `.env.example`). С примерната `KLUCH_TAINA`
+услугата отказва да тръгне. Паролите на базата се задават само при първото ѝ създаване —
+след смяна е нужно `docker compose down -v`.
+
 След около минута:
 
 | Адрес | Какво има там |
