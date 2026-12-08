@@ -1,0 +1,2 @@
+1. Електромерът (simulator) не трябва да достига базата.
+service "simulator" is not running

@@ -13,7 +13,12 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Липсва POSTGRES_PASSWORD в .env}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Липсва APP_DB_PASSWORD в .env}
+    # Проверка на паролите при всяко пускане, после стандартната входна точка (ADR-0005).
+    entrypoint: ["sh", "/usr/local/bin/proveri-paroli.sh"]
+    command: ["postgres"]
+    networks: [vatreshna]
     volumes:
+      - ./baza/proveri-paroli.sh:/usr/local/bin/proveri-paroli.sh:ro
       - ./baza/init:/docker-entrypoint-initdb.d:ro
       - danni:/var/lib/postgresql
     healthcheck:
@@ -26,6 +31,7 @@ services:
   usluga:
     # Рестарт при срив на процеса. Не покрива увиснал, но жив процес — вж. docs/e2/opisanie.md.
     restart: unless-stopped
+    networks: [vanshna, vatreshna]
     build:
       context: .
       dockerfile: usluga/Dockerfile
@@ -42,6 +48,7 @@ services:
   simulator:
     # Рестарт при срив на процеса. Не покрива увиснал, но жив процес — вж. docs/e2/opisanie.md.
     restart: unless-stopped
+    networks: [vanshna]
     image: energo-otchet/usluga:local
     command: ["node", "usluga/dist/simulator.js"]
     environment:
@@ -63,6 +70,7 @@ services:
   tablo:
     # Рестарт при срив на процеса. Не покрива увиснал, но жив процес — вж. docs/e2/opisanie.md.
     restart: unless-stopped
+    networks: [vanshna]
     build:
       context: .
       dockerfile: tablo/Dockerfile
@@ -77,6 +85,13 @@ services:
     depends_on:
       usluga:
         condition: service_healthy
+
+# Две мрежи (П-11 в docs/e2/stride.md, ADR-0005): електромерът и таблото виждат само
+# услугата; само услугата вижда базата. Вътрешната мрежа няма изход навън.
+networks:
+  vanshna:
+  vatreshna:
+    internal: true
 
 volumes:
   danni:

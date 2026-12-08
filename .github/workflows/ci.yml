@@ -75,6 +75,9 @@ jobs:
       - name: Надеждност — рестарт след срив на услугата
         run: bash scripts/proverka-restart.sh
 
+      - name: Изолация и отказ при слаби пароли (ADR-0005)
+        run: bash scripts/proverka-izolaciya.sh
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24

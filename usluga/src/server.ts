@@ -6,6 +6,12 @@ if (!DATABASE_URL) {
   console.error("Липсва DATABASE_URL.");
   process.exit(1);
 }
+// Безопасно поведение при отказ (E1, ADR-0005): без силна парола към базата услугата не тръгва.
+const parola = decodeURIComponent(new URL(DATABASE_URL).password);
+if (parola.length < 16 || /smeni[-_]me/i.test(parola)) {
+  console.error("Услугата не тръгва: паролата към базата липсва, по-къса е от 16 знака или е примерната.");
+  process.exit(1);
+}
 const PORT = Number(process.env.PORT ?? 3000);
 
 const hranilishte = new HranilishtePostgres(DATABASE_URL);
