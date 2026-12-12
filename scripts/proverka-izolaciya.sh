@@ -8,14 +8,25 @@ set -euo pipefail
 provali() { echo "ПРОВАЛ: $*" >&2; exit 1; }
 
 echo "1. Електромерът (simulator) не трябва да достига базата."
+# а) По устройство: в кои мрежи е контейнерът. Не трябва да е във vatreshna.
+MREZHI=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' \
+  "$(docker compose ps -q simulator)")
+echo "   мрежи на електромера: $MREZHI"
+[[ "$MREZHI" != *vatreshna* ]] || provali "електромерът е във вътрешната мрежа"
+# б) На дело: първо името, после порта. Изход „недостъпна: ENOTFOUND“ означава, че електромерът
+#    дори не може да намери базата по име. Изтекло време без отговор не доказва нищо, затова
+#    търсенето на името и свързването се проверяват отделно.
 IZHOD=$(docker compose exec -T simulator node -e "
-  const s = require('net').connect(5432, 'baza');
-  s.setTimeout(3000, () => { console.log('ВРЕМЕТО ИЗТЕЧЕ'); process.exit(0); });
-  s.on('connect', () => { console.log('ДОСТЪПНА'); process.exit(0); });
-  s.on('error', (e) => { console.log('недостъпна: ' + e.code); process.exit(0); });
+  require('dns').lookup('baza', (e, adres) => {
+    if (e) { console.log('недостъпна: ' + e.code); process.exit(0); }
+    const s = require('net').connect(5432, adres);
+    s.setTimeout(5000, () => { console.log('името е намерено (' + adres + '), портът не отговаря'); process.exit(0); });
+    s.on('connect', () => { console.log('ДОСТЪПНА на ' + adres); process.exit(0); });
+    s.on('error', (x) => { console.log('недостъпна: ' + x.code); process.exit(0); });
+  });
 ")
 echo "   $IZHOD"
-[[ "$IZHOD" == недостъпна* ]] || provali "електромерът достига базата ($IZHOD)"
+[[ "$IZHOD" == недостъпна* ]] || provali "електромерът намира базата ($IZHOD)"
 
 echo "2. Таблото не трябва да достига базата."
 IZHOD=$(docker compose exec -T tablo wget -T 3 -qO- http://baza:5432/ 2>&1 || true)

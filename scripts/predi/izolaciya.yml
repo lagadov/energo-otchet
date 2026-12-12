@@ -1,0 +1,10 @@
+# Състоянието ПРЕДИ ADR-0005 по мрежата: електромерът и таблото виждат базата, а базата
+# тръгва без нашата проверка на паролите. Само за записа docs/e2/izolaciya-predi.txt:
+#   docker compose -f docker-compose.yml -f scripts/predi/izolaciya.yml up -d --wait
+services:
+  baza:
+    entrypoint: ["docker-entrypoint.sh"]
+  simulator:
+    networks: [vanshna, vatreshna]
+  tablo:
+    networks: [vanshna, vatreshna]

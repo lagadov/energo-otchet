@@ -1,0 +1,14 @@
+# Състоянието ПРЕДИ поправката за надеждност (commit 8116d8d): без рестарт при срив
+# и без здравна проверка на таблото. Само за записа docs/e2/restart-predi.txt:
+#   docker compose -f docker-compose.yml -f scripts/predi/restart.yml up -d --wait
+services:
+  baza:
+    restart: "no"
+  usluga:
+    restart: "no"
+  simulator:
+    restart: "no"
+  tablo:
+    restart: "no"
+    healthcheck:
+      disable: true
