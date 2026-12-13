@@ -58,6 +58,9 @@ export async function marshrutiOtcheti(app: FastifyInstance, hranilishte: Hranil
     async (req, reply) => {
       const ot = new Date(req.query.ot);
       const doMoment = new Date(req.query.do);
+      if (Number.isNaN(ot.getTime()) || Number.isNaN(doMoment.getTime())) {
+        return reply.code(400).send({ greshka: "Началото или краят на периода не може да бъде разчетен." });
+      }
       if (ot > doMoment) {
         return reply.code(400).send({ greshka: "Началото на периода е след края му." });
       }

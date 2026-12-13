@@ -45,4 +45,15 @@ describe("правила за показание", () => {
     const r = proveriPokazanie(p("2026-11-27T11:15:00Z", 1300), p("2026-11-27T11:00:00Z", 1000), SEGA);
     expect(r).toEqual({ vid: "priemi" });
   });
+
+  // Находка 10 от прегледа на Codex (2026-12-13): точно на прага не е „над прага“.
+  it("мощност точно 50 000 W не вдига сигнал — 7125 Wh за 513 s", () => {
+    const r = proveriPokazanie(p("2026-11-27T11:08:33Z", 8125), p("2026-11-27T11:00:00Z", 1000), SEGA);
+    expect(r).toEqual({ vid: "priemi" });
+  });
+
+  it("мощност с 1 Wh над прага вдига сигнал", () => {
+    const r = proveriPokazanie(p("2026-11-27T11:08:33Z", 8126), p("2026-11-27T11:00:00Z", 1000), SEGA);
+    expect(r.signal?.vid).toBe("skok");
+  });
 });

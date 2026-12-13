@@ -7,15 +7,27 @@ set -euo pipefail
 
 provali() { echo "ПРОВАЛ: $*" >&2; exit 1; }
 
+mrezhi() {
+  docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$(docker compose ps -q "$1")"
+}
+
+echo "0. Устройство на мрежите: вътрешната е без изход навън, и всеки контейнер е където трябва."
+VATRESHNA=$(mrezhi baza | tr ' ' '\n' | grep '_vatreshna$' || true)
+[ -n "$VATRESHNA" ] || provali "няма вътрешна мрежа"
+[ "$(docker network inspect -f '{{.Internal}}' "$VATRESHNA")" = "true" ] || provali "вътрешната мрежа не е internal"
+echo "   vatreshna: internal=true"
+for RED in "baza:vatreshna:vanshna" "usluga:vatreshna vanshna:" "simulator:vanshna:vatreshna" "tablo:vanshna:vatreshna"; do
+  IFS=: read -r KONT TRYABVA NE <<< "$RED"
+  M=$(mrezhi "$KONT")
+  echo "   $KONT: $M"
+  for X in $TRYABVA; do [[ "$M" == *"_$X"* ]] || provali "$KONT не е в $X"; done
+  for X in $NE; do [[ "$M" != *"_$X"* ]] || provali "$KONT е в $X"; done
+done
+
 echo "1. Електромерът (simulator) не трябва да достига базата."
-# а) По устройство: в кои мрежи е контейнерът. Не трябва да е във vatreshna.
-MREZHI=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' \
-  "$(docker compose ps -q simulator)")
-echo "   мрежи на електромера: $MREZHI"
-[[ "$MREZHI" != *vatreshna* ]] || provali "електромерът е във вътрешната мрежа"
-# б) На дело: първо името, после порта. Изход „недостъпна: ENOTFOUND“ означава, че електромерът
-#    дори не може да намери базата по име. Изтекло време без отговор не доказва нищо, затова
-#    търсенето на името и свързването се проверяват отделно.
+# На дело: първо името, после порта. Само „ENOTFOUND“ доказва, че електромерът не може да
+# намери базата по име. Временна грешка на DNS (EAI_AGAIN) или изтекло време не доказват
+# нищо и се отчитат като провал (находка 25 от прегледа на Codex, 2026-12-13).
 IZHOD=$(docker compose exec -T simulator node -e "
   require('dns').lookup('baza', (e, adres) => {
     if (e) { console.log('недостъпна: ' + e.code); process.exit(0); }
@@ -26,7 +38,7 @@ IZHOD=$(docker compose exec -T simulator node -e "
   });
 ")
 echo "   $IZHOD"
-[[ "$IZHOD" == недостъпна* ]] || provali "електромерът намира базата ($IZHOD)"
+[[ "$IZHOD" == "недостъпна: ENOTFOUND" ]] || provali "не е доказано, че електромерът не намира базата ($IZHOD)"
 
 echo "2. Таблото не трябва да достига базата."
 IZHOD=$(docker compose exec -T tablo wget -T 3 -qO- http://baza:5432/ 2>&1 || true)
@@ -55,23 +67,43 @@ echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail 
 # Дълга парола, която минава правилото за 16 знака, но съдържа дума от списъка
 # baza/zabraneni-paroli.txt. И двете проверки четат един и същи файл, затова и двете трябва
 # да откажат — така се хваща разминаване между тях.
-SLABA="Energo-Otchet-dalga-parola-2026"
+SLABA="Energo-Otchet-Parola"  # ред от списъка, с главни букви
 
-echo "6. Базата отказва дълга парола със забранена дума."
+echo "6. Базата отказва парола от списъка със забранени."
 if IZHOD=$(docker compose run --rm --no-deps -e APP_DB_PASSWORD="$SLABA" baza 2>&1); then
-  provali "базата тръгна със забранена дума в паролата"
+  provali "базата тръгна със забранена парола"
 fi
 echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
 [[ "$IZHOD" == *"забранени пароли"* ]] || provali "базата отказа, но без очакваното съобщение"
 [[ "$IZHOD" != *"$SLABA"* ]] || provali "съобщението издава паролата"
 
-echo "7. Услугата отказва дълга парола със забранена дума."
+echo "7. Услугата отказва парола от списъка със забранени."
 if IZHOD=$(docker compose run --rm --no-deps \
     -e DATABASE_URL="postgres://energo_app:${SLABA}@baza:5432/energo" usluga 2>&1); then
-  provali "услугата тръгна със забранена дума в паролата"
+  provali "услугата тръгна със забранена парола"
 fi
 echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
 [[ "$IZHOD" == *"забранени пароли"* ]] || provali "услугата отказа, но без очакваното съобщение"
 [[ "$IZHOD" != *"$SLABA"* ]] || provali "съобщението издава паролата"
+
+# Находки 1 и 4 от прегледа на Codex: невалиден адрес не бива да отпечатва паролата, а
+# парола в параметъра ?password= не бива да заобикаля проверката.
+TAINA_V_ADRESA="MyTestOnlyABCXYZ/250000"
+echo "8. Невалиден DATABASE_URL: услугата отказва, без да покаже паролата."
+if IZHOD=$(docker compose run --rm --no-deps \
+    -e DATABASE_URL="postgres://energo_app:${TAINA_V_ADRESA}@baza:5432/energo" usluga 2>&1); then
+  provali "услугата тръгна с невалиден адрес"
+fi
+echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
+[[ "$IZHOD" == *"не тръгва"* ]] || provali "услугата отказа, но без очакваното съобщение"
+[[ "$IZHOD" != *"$TAINA_V_ADRESA"* ]] || provali "съобщението издава паролата"
+
+echo "9. Парола в параметъра ?password= се отказва."
+if IZHOD=$(docker compose run --rm --no-deps \
+    -e DATABASE_URL="postgres://energo_app:$(openssl rand -hex 16)@baza:5432/energo?password=kratka" usluga 2>&1); then
+  provali "услугата тръгна с парола в параметъра"
+fi
+echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
+[[ "$IZHOD" == *"?password="* ]] || provali "услугата отказа, но без очакваното съобщение"
 
 echo "ПРОВЕРКАТА МИНА"

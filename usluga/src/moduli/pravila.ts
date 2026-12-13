@@ -49,9 +49,12 @@ export function proveriPokazanie(
     };
   }
 
-  const chasove = (tNovo - tPredishno) / 3_600_000;
-  const moshtnostW = (novo.energiyaWh - predishno.energiyaWh) / chasove;
-  if (moshtnostW > PRAG_SKOK_W) {
+  // Сравнение в цели числа: Wh · 3 600 000 срещу W · ms. Делението с плаваща запетая дава
+  // 50000.00000000001 W при точно 50 000 W и вдига сигнал на самия праг (находка 10).
+  const razlikaWh = novo.energiyaWh - predishno.energiyaWh;
+  const intervalMs = tNovo - tPredishno;
+  if (BigInt(razlikaWh) * 3_600_000n > BigInt(PRAG_SKOK_W) * BigInt(intervalMs)) {
+    const moshtnostW = (razlikaWh * 3_600_000) / intervalMs;
     return {
       vid: "priemi",
       signal: {

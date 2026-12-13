@@ -1,0 +1,52 @@
+# Запис на мрежата, 2026-12-13 16:56
+
+## docker compose ps
+NAME                        IMAGE                                                                                        COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+energo-otchet-baza-1        postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71   "sh /usr/local/bin/p…"   baza        14 minutes ago   Up 14 minutes (healthy)   5432/tcp
+energo-otchet-simulator-1   energo-otchet/usluga:local                                                                   "docker-entrypoint.s…"   simulator   14 minutes ago   Up 14 minutes (healthy)   3000/tcp
+energo-otchet-tablo-1       sha256:5840a912c549d0411a55b59c9fc393054b71db9151e4419a792272ce63b1a5c5                      "/docker-entrypoint.…"   tablo       2 hours ago      Up 2 hours (healthy)      127.0.0.1:8080->80/tcp
+energo-otchet-usluga-1      energo-otchet/usluga:local                                                                   "docker-entrypoint.s…"   usluga      14 minutes ago   Up 14 minutes (healthy)   127.0.0.1:3000->3000/tcp
+
+## docker compose exec baza netstat -tln
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       
+tcp        0      0 0.0.0.0:5432            0.0.0.0:*               LISTEN      
+tcp        0      0 127.0.0.11:41457        0.0.0.0:*               LISTEN      
+tcp        0      0 :::5432                 :::*                    LISTEN      
+
+## docker compose exec usluga netstat -tln
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       
+tcp        0      0 0.0.0.0:3000            0.0.0.0:*               LISTEN      
+tcp        0      0 127.0.0.11:39241        0.0.0.0:*               LISTEN      
+
+## docker compose exec simulator netstat -tln
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       
+tcp        0      0 127.0.0.11:44159        0.0.0.0:*               LISTEN      
+
+## docker compose exec tablo netstat -tln
+Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       
+tcp        0      0 127.0.0.11:35131        0.0.0.0:*               LISTEN      
+tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      
+
+## docker network ls
+NETWORK ID     NAME                      DRIVER    SCOPE
+f45696ed6fad   bridge                    bridge    local
+4979f95899eb   energo-otchet_default     bridge    local
+4f8220dfe6df   energo-otchet_vanshna     bridge    local
+de35e6721b60   energo-otchet_vatreshna   bridge    local
+f5e07cff0abe   host                      host      local
+555fafcc389b   none                      null      local
+
+## В кои мрежи е всеки контейнер
+baza: energo-otchet_vatreshna 
+usluga: energo-otchet_vanshna energo-otchet_vatreshna 
+simulator: energo-otchet_vanshna 
+tablo: energo-otchet_vanshna 
+
+## Вътрешна ли е мрежата (internal = без изход навън)
+energo-otchet_default: internal=false
+energo-otchet_vanshna: internal=false
+energo-otchet_vatreshna: internal=true

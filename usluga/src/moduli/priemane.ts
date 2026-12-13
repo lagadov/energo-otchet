@@ -40,6 +40,12 @@ export async function marshrutiPriemane(
         return reply.code(401).send({ greshka: "Липсващ или грешен ключ на електромера." });
       }
 
+      // Схемата (format: date-time) пропуска някои низове, които Date не разбира — например
+      // „+02“ без минути или секунда 60. Те се отказват с 400, а не с 500 (находка 9).
+      if (Number.isNaN(Date.parse(req.body.vreme))) {
+        return reply.code(400).send({ greshka: "Времето на показанието не може да бъде разчетено." });
+      }
+
       // Времето се свежда до милисекунди: толкова различава JavaScript. Иначе база с
       // микросекунди би видяла два различни момента там, където правилата виждат един.
       const novo: Pokazanie = { ...req.body, vreme: new Date(req.body.vreme).toISOString() };

@@ -75,7 +75,7 @@ const prodalzhitelnost = (performance.now() - nachalo) / 1000;
 
 const sortirani = [...zakasneniya].sort((a, b) => a - b);
 const rezultat = {
-  iziskvane: `p95 ≤ ${PRAG_P95_MS} ms при ${SKOROST} показания/с за ${SEKUNDI} с, без откази`,
+  iziskvane: `p95 ≤ ${PRAG_P95_MS} ms при ${SKOROST} показания/с (постигнати поне 95 %) за ${SEKUNDI} с, без откази`,
   izprateni: SKOROST * SEKUNDI,
   prieti: zakasneniya.length,
   greshki,
@@ -88,8 +88,14 @@ const rezultat = {
   },
   data: new Date().toISOString(),
 };
+// Изпълнено само ако (1) всички са приети, (2) скоростта наистина е постигната — иначе нисък
+// p95 при по-малко натоварване би изглеждал като доказателство, и (3) p95 е под прага преди
+// закръгляне (находка 27 от прегледа на Codex, 2026-12-13).
+const p95Tochno = percentil(sortirani, 95);
 const izpalneno =
-  rezultat.prieti === rezultat.izprateni && rezultat.ms.p95 <= PRAG_P95_MS;
+  rezultat.prieti === rezultat.izprateni &&
+  (SKOROST * SEKUNDI) / prodalzhitelnost >= SKOROST * 0.95 &&
+  p95Tochno <= PRAG_P95_MS;
 rezultat.izpalneno = izpalneno;
 
 writeFileSync(IZHOD, JSON.stringify(rezultat, null, 2) + "\n");

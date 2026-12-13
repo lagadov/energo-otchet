@@ -69,8 +69,14 @@ describe.skipIf(!URL)("PostgreSQL", () => {
     const pg = (await import("pg")).default;
     const klient = new pg.Client({ connectionString: URL });
     await klient.connect();
-    await expect(klient.query("UPDATE pokazaniya SET energiya_wh = 0")).rejects.toThrow(/permission denied/);
-    await expect(klient.query("DELETE FROM pokazaniya")).rejects.toThrow(/permission denied/);
+    // Пита за правата, без да опитва промяна: ако правото по грешка съществува, опитът би
+    // нулирал показанията, преди тестът да отчете провала (находка 2 от прегледа на Codex).
+    for (const tablica of ["pokazaniya", "signali"]) {
+      for (const pravo of ["UPDATE", "DELETE", "TRUNCATE"]) {
+        const r = await klient.query("SELECT has_table_privilege(current_user, $1, $2) AS ima", [tablica, pravo]);
+        expect(r.rows[0].ima, `${pravo} върху ${tablica}`).toBe(false);
+      }
+    }
     await klient.end();
   });
 

@@ -17,7 +17,22 @@ try {
   console.error(`Услугата не тръгва: липсва списъкът със забранени пароли (${SPISAK}).`);
   process.exit(1);
 }
-const prichina = slabaParola(decodeURIComponent(new URL(DATABASE_URL).password), zabraneni);
+// Адресът се разчита без да се отпечатва: при грешка Node показва целия адрес, а в него е
+// паролата (находка 1 от прегледа на Codex, 2026-12-13). Парола в параметрите (?password=)
+// се отказва: клиентът на PostgreSQL предпочита нея пред тази в адреса и проверката би
+// гледала друга парола (находка 4).
+let adres: URL;
+try {
+  adres = new URL(DATABASE_URL);
+} catch {
+  console.error("Услугата не тръгва: DATABASE_URL не е валиден адрес (паролата не се показва).");
+  process.exit(1);
+}
+if (adres.searchParams.has("password")) {
+  console.error("Услугата не тръгва: паролата трябва да е в DATABASE_URL, не в параметъра ?password=.");
+  process.exit(1);
+}
+const prichina = slabaParola(decodeURIComponent(adres.password), zabraneni);
 if (prichina) {
   console.error(`Услугата не тръгва: паролата към базата ${prichina}.`);
   process.exit(1);

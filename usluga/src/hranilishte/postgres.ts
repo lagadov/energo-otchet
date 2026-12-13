@@ -18,6 +18,10 @@ export class HranilishtePostgres implements Hranilishte {
   constructor(izvor: string | Izpalnitel) {
     if (typeof izvor === "string") {
       this.pool = new pg.Pool({ connectionString: izvor, max: 10 });
+      // Прекъсната свободна връзка (рестарт на базата) излъчва „error“ на пула. Без обработчик
+      // това спира целия процес; с него пулът просто отваря нова връзка при следващата заявка.
+      // Съобщението не съдържа адреса, затова и паролата.
+      this.pool.on("error", (e) => console.error(`Изгубена връзка с базата: ${e.message}`));
       this.db = this.pool;
     } else {
       this.pool = null;

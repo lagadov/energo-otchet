@@ -188,4 +188,19 @@ describe("API", () => {
     const b = await vtoro.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
     expect(a?.zayavka).not.toBe(b?.zayavka);
   });
+
+  // Находка 9 от прегледа на Codex (2026-12-13): време, което минава схемата, но Date не
+  // разбира, е грешка в заявката (400), не в услугата (500).
+  for (const vreme of ["2024-01-01T12:00:00+02", "2016-12-31T23:59:60Z"]) {
+    it(`неразчетимо време ${vreme} — 400 при запис и при отчет`, async () => {
+      const zapis = await ctx.app.inject(pokazanie(vreme, 1000));
+      expect(zapis.statusCode).toBe(400);
+      expect(ctx.hranilishte.pokazaniya).toHaveLength(0);
+      const otchet = await ctx.app.inject({
+        method: "GET",
+        url: `/api/elektromeri/EM-0001/konsumaciya?ot=${encodeURIComponent(vreme)}&do=2026-11-28T00:00:00Z`,
+      });
+      expect(otchet.statusCode).toBe(400);
+    });
+  }
 });
