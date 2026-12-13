@@ -12,6 +12,10 @@
   [mrezha-izhod.txt](../e2/mrezha-izhod.txt) от 2026-12-07.
   Първата версия на скрипта (commit `1fcf563`) приемаше „няма отговор до 3 s“ за „базата е
   достъпна“; поправена е да проверява мрежите на контейнера и отделно името и порта.
+  Конвейер: run [48050406999](https://github.com/lagadov/energo-otchet/actions/runs/48050406999)
+  (commit `1fcf563`) пада на стъпката „Изолация и отказ при слаби пароли“; run
+  [49041877006](https://github.com/lagadov/energo-otchet/actions/runs/49041877006) (commit `a12986f`)
+  минава изцяло.
 
 ## Контекст
 
