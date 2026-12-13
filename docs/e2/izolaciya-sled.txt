@@ -5,7 +5,8 @@
    simulator: energo-otchet_vanshna 
    tablo: energo-otchet_vanshna 
 1. Електромерът (simulator) не трябва да достига базата.
-   недостъпна: ENOTFOUND
+   по име: няма адрес: ENOTFOUND
+   по адрес 172.20.0.2: няма връзка: 5 s без отговор
 2. Таблото не трябва да достига базата.
    wget: bad address 'baza:5432'
 3. Услугата достига базата (здравната ѝ проверка пита базата).

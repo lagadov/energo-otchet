@@ -25,20 +25,28 @@ for RED in "baza:vatreshna:vanshna" "usluga:vatreshna vanshna:" "simulator:vansh
 done
 
 echo "1. Електромерът (simulator) не трябва да достига базата."
-# На дело: първо името, после порта. Само „ENOTFOUND“ доказва, че електромерът не може да
-# намери базата по име. Временна грешка на DNS (EAI_AGAIN) или изтекло време не доказват
-# нищо и се отчитат като провал (находка 25 от прегледа на Codex, 2026-12-13).
+# а) По име. DNS на Docker не дава адреса на базата в мрежа, в която тя не е. Отговорът е
+#    ENOTFOUND или EAI_AGAIN — второто, когато Docker препрати името към DNS на машината
+#    (така е в GitHub Actions). И двата значат „няма адрес“; провал е само намерен адрес.
 IZHOD=$(docker compose exec -T simulator node -e "
   require('dns').lookup('baza', (e, adres) => {
-    if (e) { console.log('недостъпна: ' + e.code); process.exit(0); }
-    const s = require('net').connect(5432, adres);
-    s.setTimeout(5000, () => { console.log('името е намерено (' + adres + '), портът не отговаря'); process.exit(0); });
-    s.on('connect', () => { console.log('ДОСТЪПНА на ' + adres); process.exit(0); });
-    s.on('error', (x) => { console.log('недостъпна: ' + x.code); process.exit(0); });
+    console.log(e ? 'няма адрес: ' + e.code : 'НАМЕРЕН АДРЕС ' + adres);
   });
 ")
-echo "   $IZHOD"
-[[ "$IZHOD" == "недостъпна: ENOTFOUND" ]] || provali "не е доказано, че електромерът не намира базата ($IZHOD)"
+echo "   по име: $IZHOD"
+[[ "$IZHOD" == "няма адрес: "* ]] || provali "електромерът намира базата по име ($IZHOD)"
+# б) По адрес — по-силното доказателство, защото не зависи от DNS: дори с истинския адрес на
+#    базата електромерът не може да се свърже. Достъпна база отговаря за милисекунди, затова
+#    5 s без връзка тук означава „няма път“, не „бавна мрежа“ (находка 25 от прегледа на Codex).
+BAZA_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q baza)")
+IZHOD=$(docker compose exec -T simulator node -e "
+  const s = require('net').connect(5432, '$BAZA_IP');
+  s.setTimeout(5000, () => { console.log('няма връзка: 5 s без отговор'); process.exit(0); });
+  s.on('connect', () => { console.log('ДОСТЪПНА'); process.exit(0); });
+  s.on('error', (x) => { console.log('няма връзка: ' + x.code); process.exit(0); });
+")
+echo "   по адрес $BAZA_IP: $IZHOD"
+[[ "$IZHOD" == "няма връзка: "* ]] || provali "електромерът се свързва с базата по адрес ($IZHOD)"
 
 echo "2. Таблото не трябва да достига базата."
 IZHOD=$(docker compose exec -T tablo wget -T 3 -qO- http://baza:5432/ 2>&1 || true)
