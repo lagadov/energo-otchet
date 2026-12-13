@@ -167,4 +167,25 @@ describe("API", () => {
     await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "" })).rejects.toThrow(/тайната/i);
     await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "SMENI_ME" })).rejects.toThrow(/тайната/i);
   });
+
+  // R1 (stride.md): показанието трябва да носи своя произход — от кой адрес е дошло, коя
+  // заявка го е донесла и как е удостоверено. Без това собственикът на уреда може да отрече
+  // показание, а логовете на Docker се губят при `docker compose down`.
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+  it("R1: записва произхода на показанието — адрес, заявка, удостоверяване", async () => {
+    const r = await ctx.app.inject({ ...pokazanie("2026-11-27T11:00:00Z", 1000), remoteAddress: "10.0.0.7" });
+    expect(r.statusCode).toBe(201);
+    const proizhod = await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
+    expect(proizhod).toEqual({ adres: "10.0.0.7", zayavka: expect.stringMatching(UUID), udostoverenie: "hmac-sha256" });
+  });
+
+  it("R1: номерът на заявката е уникален и не започва отначало при ново пускане", async () => {
+    await ctx.app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    const vtoro = await prilozhenie(); // като рестарт на услугата: нов процес, нов брояч
+    await vtoro.app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    const a = await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
+    const b = await vtoro.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
+    expect(a?.zayavka).not.toBe(b?.zayavka);
+  });
 });

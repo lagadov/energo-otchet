@@ -1,4 +1,4 @@
-import type { Konsumaciya, Pokazanie, Signal } from "../dogovor.js";
+import type { Konsumaciya, Pokazanie, Proizhod, Signal } from "../dogovor.js";
 import type { Hranilishte } from "./tip.js";
 
 /**
@@ -12,16 +12,19 @@ const zabavyane = () => new Promise((r) => setTimeout(r, 5));
 export class HranilishtePamet implements Hranilishte {
   readonly pokazaniya: Pokazanie[] = [];
   readonly signaliSpisak: Signal[] = [];
+  /** Произходът на всяко записано показание — като колоните в базата. */
+  private readonly proizhodi = new Map<Pokazanie, Proizhod>();
   private readonly opashki = new Map<string, Promise<unknown>>();
 
   /** Добавя синхронно и връща добавения запис или null при дубликат. */
-  private dobavi(p: Pokazanie): Pokazanie | null {
+  private dobavi(p: Pokazanie, proizhod: Proizhod): Pokazanie | null {
     const ima = this.pokazaniya.some(
       (x) => x.elektromerId === p.elektromerId && Date.parse(x.vreme) === Date.parse(p.vreme),
     );
     if (ima) return null;
     const kopie = { ...p };
     this.pokazaniya.push(kopie);
+    this.proizhodi.set(kopie, { ...proizhod });
     return kopie;
   }
 
@@ -33,9 +36,16 @@ export class HranilishtePamet implements Hranilishte {
     return negovi.at(-1) ?? null;
   }
 
-  async zapishi(p: Pokazanie): Promise<"zapisano" | "dublikat"> {
+  async zapishi(p: Pokazanie, proizhod: Proizhod): Promise<"zapisano" | "dublikat"> {
     await zabavyane();
-    return this.dobavi(p) ? "zapisano" : "dublikat";
+    return this.dobavi(p, proizhod) ? "zapisano" : "dublikat";
+  }
+
+  async proizhodNa(elektromerId: string, vreme: string): Promise<Proizhod | null> {
+    const p = this.pokazaniya.find(
+      (x) => x.elektromerId === elektromerId && Date.parse(x.vreme) === Date.parse(vreme),
+    );
+    return p ? { ...this.proizhodi.get(p)! } : null;
   }
 
   async konsumaciya(elektromerId: string, ot: Date, doMoment: Date): Promise<Konsumaciya> {
@@ -77,9 +87,9 @@ export class HranilishtePamet implements Hranilishte {
         const dobaveniP: Pokazanie[] = [];
         const dobaveniS: Signal[] = [];
         const izgled: Hranilishte = Object.assign(Object.create(this) as HranilishtePamet, {
-          zapishi: async (p: Pokazanie) => {
+          zapishi: async (p: Pokazanie, proizhod: Proizhod) => {
             await zabavyane();
-            const zapis = this.dobavi(p);
+            const zapis = this.dobavi(p, proizhod);
             if (zapis) dobaveniP.push(zapis);
             return zapis ? ("zapisano" as const) : ("dublikat" as const);
           },
@@ -92,7 +102,10 @@ export class HranilishtePamet implements Hranilishte {
         try {
           return await rabota(izgled);
         } catch (e) {
-          for (const x of dobaveniP) this.pokazaniya.splice(this.pokazaniya.indexOf(x), 1);
+          for (const x of dobaveniP) {
+            this.pokazaniya.splice(this.pokazaniya.indexOf(x), 1);
+            this.proizhodi.delete(x);
+          }
           for (const x of dobaveniS) this.signaliSpisak.splice(this.signaliSpisak.indexOf(x), 1);
           throw e;
         }

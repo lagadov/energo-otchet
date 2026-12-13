@@ -1,0 +1,77 @@
+# Тестовете на услугата преди поправката на R1 — 2026-12-13T12:58Z, Node v22.23.5, PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+# Пуснато: TEST_DATABASE_URL=… npx vitest run --reporter=verbose
+ RUN  v5.1.2 /tmp/eo/usluga
+ ✓ test/api.test.ts > API > записва валидно показание — 201 108ms
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 19ms
+ ✓ test/api.test.ts > API > отказва непознати полета — 400 14ms
+ ✓ test/api.test.ts > API > второ показание за същия момент е дубликат — 409 36ms
+ ✓ test/api.test.ts > API > намаляваща енергия — 422 и сигнал 35ms
+ ✓ test/api.test.ts > API > смята консумация за период 47ms
+ ✓ test/api.test.ts > API > отказва период с начало след края — 400 17ms
+ ✓ test/api.test.ts > API > публикува OpenAPI договор с маршрута за показания 19ms
+ ✓ test/api.test.ts > API > здравната проверка отговаря — 200 13ms
+ ✓ test/api.test.ts > API > null вместо число не се превръща тихо в 0 Wh — 400 13ms
+ ✓ test/api.test.ts > API > число, подадено като низ, се отказва — 400 24ms
+ ✓ test/api.test.ts > API > две едновременни показания: намаляващото не минава без сигнал 36ms
+ ✓ test/api.test.ts > API > време с точност под милисекунда се свежда до милисекунди — дубликат, 409 33ms
+ ✓ test/api.test.ts > API > ако записът се провали, не остава сигнал без показание 35ms
+ ✓ test/api.test.ts > API > връща последното показание на електромер и 404 за непознат 31ms
+ ✓ test/api.test.ts > API > лимитът за сигнали се проверява — 400 за нечисло 11ms
+ ✓ test/api.test.ts > API > услугата отказва да тръгне без тайна или с къса тайна 3ms
+ × test/api.test.ts > API > R1: записва произхода на показанието — адрес, заявка, удостоверяване 27ms
+   → ctx.hranilishte.proizhodNa is not a function
+ × test/api.test.ts > API > R1: номерът на заявката е уникален и не започва отначало при ново пускане 40ms
+   → ctx.hranilishte.proizhodNa is not a function
+ ✓ test/postgres.test.ts > PostgreSQL > 30 едновременни показания: регистърът в базата никога не намалява 133ms
+ ✓ test/postgres.test.ts > PostgreSQL > потребителят на приложението не може да променя или изтрива показания 7ms
+ × test/postgres.test.ts > PostgreSQL > R1: произходът на показанието се пази в базата, не само в лога 8ms
+   → column "adres" does not exist
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание без ключ се отказва с 401 и не се записва 93ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с ключа на друг електромер се отказва с 401 31ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с грешен ключ се отказва с 401 15ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с верния ключ се приема 24ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > T1: чуждо завишено показание не поврежда дневника — следващото истинско минава 37ms
+ ✓ test/pravila.test.ts > правила за показание > приема първото показание на електромер 1ms
+ ✓ test/pravila.test.ts > правила за показание > отказва показание повече от 5 минути в бъдещето 0ms
+ ✓ test/pravila.test.ts > правила за показание > приема показание до 5 минути в бъдещето (разминаване на часовниците) 0ms
+ ✓ test/pravila.test.ts > правила за показание > отказва показание, по-старо от последното 0ms
+ ✓ test/pravila.test.ts > правила за показание > отказва намаляваща енергия и вдига сигнал 0ms
+ ✓ test/pravila.test.ts > правила за показание > приема скок, но вдига сигнал 0ms
+ ✓ test/pravila.test.ts > правила за показание > нормално потребление — без сигнал 1ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > R1: записва произхода на показанието — адрес, заявка, удостоверяване
+TypeError: ctx.hranilishte.proizhodNa is not a function
+ ❯ test/api.test.ts:179:44
+    177|     const r = await ctx.app.inject({ ...pokazanie("2026-11-27T11:00:00…
+    178|     expect(r.statusCode).toBe(201);
+    179|     const proizhod = await ctx.hranilishte.proizhodNa("EM-0001", "2026…
+       |                                            ^
+    180|     expect(proizhod).toEqual({ adres: "10.0.0.7", zayavka: expect.stri…
+    181|   });
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+ FAIL  test/api.test.ts > API > R1: номерът на заявката е уникален и не започва отначало при ново пускане
+TypeError: ctx.hranilishte.proizhodNa is not a function
+ ❯ test/api.test.ts:187:37
+    185|     const vtoro = await prilozhenie(); // като рестарт на услугата: но…
+    186|     await vtoro.app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    187|     const a = await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T…
+       |                                     ^
+    188|     const b = await vtoro.hranilishte.proizhodNa("EM-0001", "2026-11-2…
+    189|     expect(a?.zayavka).not.toBe(b?.zayavka);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+ FAIL  test/postgres.test.ts > PostgreSQL > R1: произходът на показанието се пази в базата, не само в лога
+error: column "adres" does not exist
+ ❯ test/postgres.test.ts:90:17
+     88|     const klient = new pg.Client({ connectionString: URL });
+     89|     await klient.connect();
+     90|     const red = await klient.query(
+       |                 ^
+     91|       "SELECT adres, zayavka, udostoverenie FROM pokazaniya WHERE elek…
+     92|       [id, vreme],
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+Serialized Error: { length: 104, severity: 'ERROR', code: '42703', detail: undefined, hint: undefined, position: '8', internalPosition: undefined, internalQuery: undefined, where: undefined, schema: undefined, table: undefined, dataType: undefined, constraint: undefined, file: 'parse_relation.c', routine: 'errorMissingColumn' }
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+ Test Files  2 failed | 2 passed (4)
+      Tests  3 failed | 31 passed (34)
+   Start at  14:58:39
+   Duration  1.51s (tests 81%, import 15%, transform 2%, worker 1%)

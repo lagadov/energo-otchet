@@ -10,6 +10,20 @@ export interface Pokazanie {
   energiyaWh: number;
 }
 
+/**
+ * Произход на записано показание (R1 в docs/e2/stride.md): от кой адрес е дошло, коя
+ * заявка го е донесла и как е удостоверено. Пази се в базата до показанието, защото логовете
+ * на Docker се губят при `docker compose down`. Не се връща през API-то.
+ */
+export interface Proizhod {
+  /** IP адресът, от който е дошла заявката. */
+  adres: string;
+  /** Номерът на заявката (UUID) — същият е и в лога на услугата. */
+  zayavka: string;
+  /** Как е проверена самоличността на електромера (ADR-0004). */
+  udostoverenie: "hmac-sha256";
+}
+
 export type VidSignal = "namalyavashto" | "skok";
 
 export interface Signal {

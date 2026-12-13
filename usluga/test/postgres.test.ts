@@ -73,4 +73,26 @@ describe.skipIf(!URL)("PostgreSQL", () => {
     await expect(klient.query("DELETE FROM pokazaniya")).rejects.toThrow(/permission denied/);
     await klient.end();
   });
+
+  it("R1: произходът на показанието се пази в базата, не само в лога", async () => {
+    const vreme = new Date(Date.parse("2030-01-01T00:00:00Z") + Math.floor(Math.random() * 1e9)).toISOString();
+    const r = await app.inject({
+      method: "POST",
+      url: "/api/pokazaniya",
+      remoteAddress: "10.0.0.7",
+      headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, id)}` },
+      payload: { elektromerId: id, vreme, energiyaWh: 9_000_000 },
+    });
+    expect(r.statusCode).toBe(201);
+    const pg = (await import("pg")).default;
+    const klient = new pg.Client({ connectionString: URL });
+    await klient.connect();
+    const red = await klient.query(
+      "SELECT adres, zayavka, udostoverenie FROM pokazaniya WHERE elektromer_id = $1 AND vreme = $2",
+      [id, vreme],
+    );
+    await klient.end();
+    expect(red.rows[0]).toMatchObject({ adres: "10.0.0.7", udostoverenie: "hmac-sha256" });
+    expect(red.rows[0].zayavka).toMatch(/^[0-9a-f-]{36}$/);
+  });
 });

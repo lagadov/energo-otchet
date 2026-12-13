@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import swagger from "@fastify/swagger";
 import Fastify, { type FastifyServerOptions } from "fastify";
 import { shemaGreshka, shemaKonsumaciya, shemaPokazanie, shemaSignal } from "./dogovor.js";
@@ -29,6 +30,9 @@ export async function sazdaiPrilozhenie({
   }
   const app = Fastify({
     logger,
+    // Номерът на заявката отива и в базата като част от произхода (R1). По подразбиране
+    // Fastify брои req-1, req-2… отначало при всяко пускане — такъв номер не е уникален.
+    genReqId: () => randomUUID(),
     // По подразбиране Fastify тихо поправя входа: изрязва непознатите полета и превръща
     // типовете (null → 0, "5" → 5). Договорът е строг: такъв вход се отказва с 400.
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },

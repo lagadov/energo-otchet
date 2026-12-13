@@ -1,5 +1,5 @@
 import pg from "pg";
-import type { Konsumaciya, Pokazanie, Signal, VidSignal } from "../dogovor.js";
+import type { Konsumaciya, Pokazanie, Proizhod, Signal, VidSignal } from "../dogovor.js";
 import type { Hranilishte } from "./tip.js";
 
 // bigint от PostgreSQL идва като низ; стойностите ни са под 2^53, затова ги превръщаме в число.
@@ -55,14 +55,23 @@ export class HranilishtePostgres implements Hranilishte {
       : null;
   }
 
-  async zapishi(p: Pokazanie): Promise<"zapisano" | "dublikat"> {
+  async zapishi(p: Pokazanie, proizhod: Proizhod): Promise<"zapisano" | "dublikat"> {
     // ON CONFLICT вместо прихващане на грешка: грешка би провалила цялата транзакция.
     const r = await this.db.query(
-      `INSERT INTO pokazaniya (elektromer_id, vreme, energiya_wh) VALUES ($1, $2, $3)
+      `INSERT INTO pokazaniya (elektromer_id, vreme, energiya_wh, adres, zayavka, udostoverenie)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (elektromer_id, vreme) DO NOTHING`,
-      [p.elektromerId, p.vreme, p.energiyaWh],
+      [p.elektromerId, p.vreme, p.energiyaWh, proizhod.adres, proizhod.zayavka, proizhod.udostoverenie],
     );
     return r.rowCount === 1 ? "zapisano" : "dublikat";
+  }
+
+  async proizhodNa(elektromerId: string, vreme: string): Promise<Proizhod | null> {
+    const r = await this.db.query(
+      `SELECT adres, zayavka, udostoverenie FROM pokazaniya WHERE elektromer_id = $1 AND vreme = $2`,
+      [elektromerId, vreme],
+    );
+    return r.rows[0] ?? null;
   }
 
   async konsumaciya(elektromerId: string, ot: Date, doMoment: Date): Promise<Konsumaciya> {

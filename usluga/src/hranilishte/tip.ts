@@ -1,4 +1,4 @@
-import type { Konsumaciya, Pokazanie, Signal } from "../dogovor.js";
+import type { Konsumaciya, Pokazanie, Proizhod, Signal } from "../dogovor.js";
 
 /**
  * Какво модулите искат от хранилището. Има две изпълнения:
@@ -8,8 +8,13 @@ import type { Konsumaciya, Pokazanie, Signal } from "../dogovor.js";
 export interface Hranilishte {
   /** Последното записано показание на електромера или null. */
   posledno(elektromerId: string): Promise<Pokazanie | null>;
-  /** Записва показание. "dublikat", ако за същия електромер и момент вече има запис. */
-  zapishi(p: Pokazanie): Promise<"zapisano" | "dublikat">;
+  /**
+   * Записва показание заедно с произхода му (R1). "dublikat", ако за същия електромер и
+   * момент вече има запис — тогава остава произходът на първия.
+   */
+  zapishi(p: Pokazanie, proizhod: Proizhod): Promise<"zapisano" | "dublikat">;
+  /** Произходът на записано показание или null. За спор „не съм го изпращал“. */
+  proizhodNa(elektromerId: string, vreme: string): Promise<Proizhod | null>;
   konsumaciya(elektromerId: string, ot: Date, doMoment: Date): Promise<Konsumaciya>;
   elektromeri(): Promise<string[]>;
   zapishiSignal(s: Signal): Promise<void>;

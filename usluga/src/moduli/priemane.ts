@@ -54,7 +54,13 @@ export async function marshrutiPriemane(
           return { kod: 422, tialo: { greshka: reshenie.prichina } };
         }
 
-        const rezultat = await tx.zapishi(novo);
+        // Произходът (R1) се записва в същия ред: ключът вече е проверен, така че номерът на
+        // електромера е удостоверен, а адресът и заявката свързват реда с лога.
+        const rezultat = await tx.zapishi(novo, {
+          adres: req.ip,
+          zayavka: req.id,
+          udostoverenie: "hmac-sha256",
+        });
         if (rezultat === "dublikat") {
           return { kod: 409, tialo: { greshka: "Показание за този момент вече е записано." } };
         }

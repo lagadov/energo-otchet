@@ -14,6 +14,11 @@ CREATE TABLE pokazaniya (
   vreme         timestamptz NOT NULL,
   energiya_wh   bigint      NOT NULL CHECK (energiya_wh >= 0),
   priet_v       timestamptz NOT NULL DEFAULT now(),
+  -- Произход (R1): кой адрес и коя заявка са донесли показанието и как е удостоверено.
+  -- Пази се тук, защото логовете на Docker се губят при `docker compose down`.
+  adres         text        NOT NULL,
+  zayavka       uuid        NOT NULL,
+  udostoverenie text        NOT NULL CHECK (udostoverenie IN ('hmac-sha256')),
   UNIQUE (elektromer_id, vreme)
 );
 
