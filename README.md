@@ -40,7 +40,7 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Преди първото пускане смени в `.env` **и трите** стойности: двете пароли (поне 16 знака) и
+Преди първото пускане смени в `.env` **и трите** стойности: двете пароли (поне 16 знака, без думите от `baza/zabraneni-paroli.txt`) и
 `KLUCH_TAINA` (поне 32 знака). Подходяща стойност за всяка от трите дава
 `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 С примерните стойности базата и услугата отказват да тръгнат (ADR-0004, ADR-0005). Паролите на базата се задават само при първото ѝ създаване;

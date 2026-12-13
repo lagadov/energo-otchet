@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Проверка на поправките от ADR-0005 срещу работеща система (след `docker compose up`):
 #   П-11: електромерът (simulator) и таблото не достигат базата; услугата — да.
-#   E1/S3: базата и услугата отказват да тръгнат с примерна или къса парола.
+#   E1/S3: базата и услугата отказват да тръгнат с примерна, къса или забранена парола.
 # Пуска се:  bash scripts/proverka-izolaciya.sh
 set -euo pipefail
 
@@ -51,5 +51,27 @@ if IZHOD=$(docker compose run --rm --no-deps \
 fi
 echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
 [[ "$IZHOD" == *"не тръгва"* ]] || provali "услугата отказа, но без очакваното съобщение"
+
+# Дълга парола, която минава правилото за 16 знака, но съдържа дума от списъка
+# baza/zabraneni-paroli.txt. И двете проверки четат един и същи файл, затова и двете трябва
+# да откажат — така се хваща разминаване между тях.
+SLABA="Energo-Otchet-dalga-parola-2026"
+
+echo "6. Базата отказва дълга парола със забранена дума."
+if IZHOD=$(docker compose run --rm --no-deps -e APP_DB_PASSWORD="$SLABA" baza 2>&1); then
+  provali "базата тръгна със забранена дума в паролата"
+fi
+echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
+[[ "$IZHOD" == *"забранени пароли"* ]] || provali "базата отказа, но без очакваното съобщение"
+[[ "$IZHOD" != *"$SLABA"* ]] || provali "съобщението издава паролата"
+
+echo "7. Услугата отказва дълга парола със забранена дума."
+if IZHOD=$(docker compose run --rm --no-deps \
+    -e DATABASE_URL="postgres://energo_app:${SLABA}@baza:5432/energo" usluga 2>&1); then
+  provali "услугата тръгна със забранена дума в паролата"
+fi
+echo "   $(echo "$IZHOD" | grep -m1 'не тръгва' || echo "$IZHOD" | tail -1)"
+[[ "$IZHOD" == *"забранени пароли"* ]] || provali "услугата отказа, но без очакваното съобщение"
+[[ "$IZHOD" != *"$SLABA"* ]] || provali "съобщението издава паролата"
 
 echo "ПРОВЕРКАТА МИНА"

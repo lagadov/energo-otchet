@@ -94,7 +94,8 @@
 PostgreSQL в `usluga/test/postgres.test.ts`. Падат преди поправката
 ([r1-predi.txt](../e2/r1-predi.txt): 3 от 34) и минават след нея
 ([r1-sled.txt](../e2/r1-sled.txt): 34 от 34). Записите са направени с Node 22 и
-PostgreSQL 16 — конвейерът пуска същите тестове с Node 24 и PostgreSQL 18.
+PostgreSQL 16 — конвейерът пуска същите тестове с Node 24 и PostgreSQL 18 и минава:
+[run 49115106231](https://github.com/lagadov/energo-otchet/actions/runs/49115106231) (commit `80a8790`).
 
 **Цена.**
 - **Това е проследимост, не неоспоримост.** Ключовете са изведени от обща тайна, която

@@ -19,6 +19,7 @@ services:
     networks: [vatreshna]
     volumes:
       - ./baza/proveri-paroli.sh:/usr/local/bin/proveri-paroli.sh:ro
+      - ./baza/zabraneni-paroli.txt:/etc/energo/zabraneni-paroli.txt:ro
       - ./baza/init:/docker-entrypoint-initdb.d:ro
       - danni:/var/lib/postgresql
     healthcheck:

@@ -1,5 +1,6 @@
 import { sazdaiPrilozhenie } from "./app.js";
 import { HranilishtePostgres } from "./hranilishte/postgres.js";
+import { cheteSpisak, slabaParola } from "./paroli.js";
 
 const DATABASE_URL = process.env.DATABASE_URL;
 if (!DATABASE_URL) {
@@ -7,9 +8,18 @@ if (!DATABASE_URL) {
   process.exit(1);
 }
 // Безопасно поведение при отказ (E1, ADR-0005): без силна парола към базата услугата не тръгва.
-const parola = decodeURIComponent(new URL(DATABASE_URL).password);
-if (parola.length < 16 || /smeni[-_]me/i.test(parola)) {
-  console.error("Услугата не тръгва: паролата към базата липсва, по-къса е от 16 знака или е примерната.");
+// Списъкът е същият файл, който чете проверката на базата; без него също не тръгваме.
+const SPISAK = process.env.ZABRANENI_PAROLI ?? "/app/zabraneni-paroli.txt";
+let zabraneni: string[];
+try {
+  zabraneni = cheteSpisak(SPISAK);
+} catch {
+  console.error(`Услугата не тръгва: липсва списъкът със забранени пароли (${SPISAK}).`);
+  process.exit(1);
+}
+const prichina = slabaParola(decodeURIComponent(new URL(DATABASE_URL).password), zabraneni);
+if (prichina) {
+  console.error(`Услугата не тръгва: паролата към базата ${prichina}.`);
   process.exit(1);
 }
 const PORT = Number(process.env.PORT ?? 3000);

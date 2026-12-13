@@ -21,6 +21,8 @@ COPY usluga/package.json usluga/
 COPY tablo/package.json tablo/
 RUN npm ci -w usluga --omit=dev && npm cache clean --force
 COPY --from=izgrazhdane /app/usluga/dist usluga/dist
+# Списъкът със забранени пароли — същият файл, който чете проверката на базата (ADR-0005).
+COPY baza/zabraneni-paroli.txt /app/zabraneni-paroli.txt
 # Не работим като root вътре в контейнера.
 USER node
 EXPOSE 3000
