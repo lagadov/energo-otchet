@@ -20,6 +20,17 @@ def minuti(nachalo: str, krai: str) -> int:
 
 def po_etapi(redove) -> "OrderedDict[str, float]":
     """Връща {етап: часове}, закръглени до 0.1, в реда на първо появяване."""
+    return OrderedDict((e, round(m / 60, 1)) for e, m in minuti_po_etapi(redove).items())
+
+
+def zapis(minuti_obshto: int) -> str:
+    """Часовете в двата вида, за да не се четат грешно: 790 → „13,2 ч (13 ч 10 мин)“.
+    Десетичният запис е в часове (0,2 ч = 12 мин), не в часове и минути."""
+    return f"{minuti_obshto / 60:.1f}".replace(".", ",") + f" ч ({minuti_obshto // 60} ч {minuti_obshto % 60} мин)"
+
+
+def minuti_po_etapi(redove) -> "OrderedDict[str, int]":
+    """Връща {етап: минути} в реда на първо появяване; проверява редовете."""
     sbor = OrderedDict()
     vidyani = {}
     for nomer, red in enumerate(redove, start=2):  # ред 1 е заглавието
@@ -43,17 +54,17 @@ def po_etapi(redove) -> "OrderedDict[str, float]":
                     "едно и също време не може да се брои два пъти"
                 )
         vidyani[nomer] = (data, nachalo, krai)
-    return OrderedDict((e, round(m / 60, 1)) for e, m in sbor.items())
+    return sbor
 
 
 def main(pat: str) -> None:
     with open(pat, encoding="utf-8", newline="") as f:
         try:
-            rezultat = po_etapi(csv.DictReader(f))
+            rezultat = minuti_po_etapi(csv.DictReader(f))
         except ValueError as e:
             sys.exit(f"{pat}: {e}")
-    for etap, chasa in rezultat.items():
-        print(f"{etap}\t{chasa} ч")
+    for etap, minuti_obshto in rezultat.items():
+        print(f"{etap}\t{zapis(minuti_obshto)}")
 
 
 if __name__ == "__main__":

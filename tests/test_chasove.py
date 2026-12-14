@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-from chasove import minuti, po_etapi  # noqa: E402
+from chasove import minuti, po_etapi, zapis  # noqa: E402
 
 
 class TestChasove(unittest.TestCase):
@@ -48,6 +48,14 @@ class TestChasove(unittest.TestCase):
             {"дата": "2026-11-27", "етап": "Е1", "начало": "12:50", "край": "14:20"},
         ]
         self.assertEqual(dict(po_etapi(redove)), {"Е1": 5.9})
+
+
+class TestZapis(unittest.TestCase):
+    def test_desetichni_chasove_i_minuti(self):
+        # 0,2 ч са 12 минути, не 20: записът показва и двата вида, за да не се бъркат.
+        self.assertEqual(zapis(790), "13,2 ч (13 ч 10 мин)")
+        self.assertEqual(zapis(90), "1,5 ч (1 ч 30 мин)")
+        self.assertEqual(zapis(48), "0,8 ч (0 ч 48 мин)")
 
 
 if __name__ == "__main__":
