@@ -67,6 +67,30 @@ describe("API", () => {
     expect(ctx.hranilishte.pokazaniya).toHaveLength(0);
   });
 
+  // Задача #8 от спринт 1 (Codex, находка 21): горният тест чупи три правила наведнъж и при
+  // махнато едно от тях пак минава заради другите две. Тук всяко правило — поотделно, с верен
+  // ключ, така че без правилото показанието би минало (201), а не би паднало на ключа (401).
+  const nevalidni: [string, Record<string, unknown>][] = [
+    ["номер на електромер извън формата EM-0000", { elektromerId: "EM-001" }],
+    ["време, което не е ISO 8601 date-time", { vreme: "2026-11-27 11:00" }],
+    ["дробна енергия", { energiyaWh: 1.5 }],
+    ["отрицателна енергия", { energiyaWh: -1 }],
+    ["енергия над Number.MAX_SAFE_INTEGER", { energiyaWh: 9007199254740992 }],
+  ];
+  for (const [opisanie, promyana] of nevalidni) {
+    it(`схема: ${opisanie} — 400, нищо не се записва`, async () => {
+      const payload = { elektromerId: "EM-0001", vreme: "2026-11-27T11:00:00Z", energiyaWh: 1000, ...promyana };
+      const r = await ctx.app.inject({
+        method: "POST",
+        url: "/api/pokazaniya",
+        headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, String(payload.elektromerId))}` },
+        payload,
+      });
+      expect(r.statusCode).toBe(400);
+      expect(ctx.hranilishte.pokazaniya).toHaveLength(0);
+    });
+  }
+
   it("отказва непознати полета — 400", async () => {
     const r = await ctx.app.inject({
       method: "POST",

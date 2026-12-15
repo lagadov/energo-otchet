@@ -1,0 +1,91 @@
+# Задача #8 · всяко нарушение на схемата — отделен тест (Codex, находка 21)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+# Node v22.23.5. Всяка мутация маха ЕДНО правило от схемата на показанието.
+
+## 1. Мутация: без формата на номера на електромера
+$ git diff usluga/src/dogovor.ts
+-    elektromerId: { type: "string", pattern: ELEKTROMER_ID },
++    elektromerId: { type: "string" },
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 41ms
+ × test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 35ms
+ ✓ test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 26ms
+ ✓ test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 26ms
+ ✓ test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 24ms
+ ✓ test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 22ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва
+      Tests  1 failed | 30 passed (31)
+
+## 2. Мутация: без формата на времето
+$ git diff usluga/src/dogovor.ts
+-    vreme: { type: "string", format: "date-time" },
++    vreme: { type: "string" },
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 49ms
+ ✓ test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 23ms
+ × test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 44ms
+ ✓ test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 25ms
+ ✓ test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 27ms
+ ✓ test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 19ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва
+      Tests  1 failed | 30 passed (31)
+
+## 3. Мутация: енергията може да е дробна
+$ git diff usluga/src/dogovor.ts
+-    energiyaWh: { type: "integer", minimum: 0, maximum: 9007199254740991 },
++    energiyaWh: { type: "number", minimum: 0, maximum: 9007199254740991 },
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 28ms
+ ✓ test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 12ms
+ ✓ test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 13ms
+ × test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 35ms
+ ✓ test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 15ms
+ ✓ test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 11ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва
+      Tests  1 failed | 30 passed (31)
+
+## 4. Мутация: енергията може да е отрицателна
+$ git diff usluga/src/dogovor.ts
+-    energiyaWh: { type: "integer", minimum: 0, maximum: 9007199254740991 },
++    energiyaWh: { type: "integer", maximum: 9007199254740991 },
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 34ms
+ ✓ test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 14ms
+ ✓ test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 15ms
+ ✓ test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 19ms
+ × test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 50ms
+ ✓ test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва
+      Tests  1 failed | 30 passed (31)
+
+## 5. Мутация: енергията няма горна граница
+$ git diff usluga/src/dogovor.ts
+-    energiyaWh: { type: "integer", minimum: 0, maximum: 9007199254740991 },
++    energiyaWh: { type: "integer", minimum: 0 },
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 47ms
+ ✓ test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 21ms
+ ✓ test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 24ms
+ ✓ test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 15ms
+ ✓ test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 17ms
+ × test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 30ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва
+      Tests  1 failed | 30 passed (31)
+
+Във всяка от петте мутации старият общ тест („отказва невалиден вход по схемата“) минава —
+другите две нарушения в него още дават 400. Новите тестове падат всеки на своето правило.
+
+## 6. Без мутация
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:44Z
+ ✓ test/api.test.ts > API > отказва невалиден вход по схемата — 400, нищо не се записва 20ms
+ ✓ test/api.test.ts > API > схема: номер на електромер извън формата EM-0000 — 400, нищо не се записва 16ms
+ ✓ test/api.test.ts > API > схема: време, което не е ISO 8601 date-time — 400, нищо не се записва 17ms
+ ✓ test/api.test.ts > API > схема: дробна енергия — 400, нищо не се записва 17ms
+ ✓ test/api.test.ts > API > схема: отрицателна енергия — 400, нищо не се записва 13ms
+ ✓ test/api.test.ts > API > схема: енергия над Number.MAX_SAFE_INTEGER — 400, нищо не се записва 13ms
+      Tests  31 passed (31)
