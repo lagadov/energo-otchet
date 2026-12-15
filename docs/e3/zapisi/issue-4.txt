@@ -1,0 +1,61 @@
+# Задача #4 · сигнал „скок“ през целия API (Codex, находка 19)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+
+## 1а. Мутация: сигналът „скок“ не се записва
+$ git diff usluga/src/moduli/priemane.ts
+diff --git a/usluga/src/moduli/priemane.ts b/usluga/src/moduli/priemane.ts
+index 365c85e..3f67fbf 100644
+--- a/usluga/src/moduli/priemane.ts
++++ b/usluga/src/moduli/priemane.ts
+@@ -71,7 +71,7 @@ export async function marshrutiPriemane(
+           return { kod: 409, tialo: { greshka: "Показание за този момент вече е записано." } };
+         }
+         // Сигналът за скок се записва само ако самото показание е записано.
+-        if (reshenie.signal) await signali.vdigni(reshenie.signal, tx);
++        // МУТАЦИЯ: сигналът „скок“ не се записва
+         return { kod: 201, tialo: { status: "zapisano" } };
+       });
+ 
+
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:22Z, Node v22.23.5
+ × test/api.test.ts > API > скок: и двете показания се записват и има точно един сигнал „skok“ 52ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > скок: и двете показания се записват и има точно един сигнал „skok“
+AssertionError: expected [] to have a length of 1 but got +0
+      Tests  1 failed | 22 passed (23)
+
+## 1б. Мутация: сигналът се записва и при дубликат (преди проверката за 409)
+$ git diff usluga/src/moduli/priemane.ts
+diff --git a/usluga/src/moduli/priemane.ts b/usluga/src/moduli/priemane.ts
+index 365c85e..cb0cf58 100644
+--- a/usluga/src/moduli/priemane.ts
++++ b/usluga/src/moduli/priemane.ts
+@@ -67,11 +67,10 @@ export async function marshrutiPriemane(
+           zayavka: req.id,
+           udostoverenie: "hmac-sha256",
+         });
++        if (reshenie.signal) await signali.vdigni(reshenie.signal, tx); // МУТАЦИЯ: и при дубликат
+         if (rezultat === "dublikat") {
+           return { kod: 409, tialo: { greshka: "Показание за този момент вече е записано." } };
+         }
+-        // Сигналът за скок се записва само ако самото показание е записано.
+-        if (reshenie.signal) await signali.vdigni(reshenie.signal, tx);
+         return { kod: 201, tialo: { status: "zapisano" } };
+       });
+ 
+
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:22Z
+ ✓ test/api.test.ts > API > скок: и двете показания се записват и има точно един сигнал „skok“ 50ms
+      Tests  23 passed (23)
+
+**Извод от 1б: еквивалентна мутация — тестът не я хваща и не може.** Повторението на
+показанието от 11:15 вижда като „предишно“ самото себе си: разликата е 0 Wh, правилата не
+връщат сигнал и няма какво да се запише втори път, където и да стои редът. Частта от теста за
+повторението не добавя доказателство; оставена е като пазач при промяна на правилата и това е
+казано в коментар в теста. Codex предлагаше тази проверка (находка 19) — по-точното е, че
+при сегашните правила сигнал при дубликат не може да възникне.
+
+## 2. Без мутация
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:22Z
+ ✓ test/api.test.ts > API > скок: и двете показания се записват и има точно един сигнал „skok“ 51ms
+      Tests  23 passed (23)

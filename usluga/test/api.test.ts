@@ -66,6 +66,26 @@ describe("API", () => {
     expect(s.json()[0].vid).toBe("namalyavashto");
   });
 
+  // Задача #4 от спринт 1 (Codex, находка 19): правилото за „скок“ е тествано само по
+  // себе си (pravila.test.ts); тук — че сигналът наистина стига до хранилището през API-то.
+  it("скок: и двете показания се записват и има точно един сигнал „skok“", async () => {
+    await ctx.app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    // 20 000 Wh за 15 минути = 80 000 W, над прага от 50 000 W
+    const r = await ctx.app.inject(pokazanie("2026-11-27T11:15:00Z", 21000));
+    expect(r.statusCode).toBe(201);
+    expect(ctx.hranilishte.pokazaniya).toHaveLength(2);
+    // Повторението е дубликат (409) и не бива да добави втори сигнал. Тази част не може да
+    // падне днес: повторението вижда себе си като „предишно“, разликата е 0 и сигнал няма
+    // (еквивалентна мутация — docs/e3/zapisi/issue-4.txt, 1б). Остава като пазач, ако
+    // правилата се променят.
+    const povtor = await ctx.app.inject(pokazanie("2026-11-27T11:15:00Z", 21000));
+    expect(povtor.statusCode).toBe(409);
+    const s = await ctx.app.inject({ method: "GET", url: "/api/signali" });
+    const skokove = s.json().filter((x: { vid: string }) => x.vid === "skok");
+    expect(skokove).toHaveLength(1);
+    expect(skokove[0].elektromerId).toBe("EM-0001");
+  });
+
   it("смята консумация за период", async () => {
     await ctx.app.inject(pokazanie("2026-11-27T10:00:00Z", 1000));
     await ctx.app.inject(pokazanie("2026-11-27T10:15:00Z", 1200));
