@@ -168,6 +168,14 @@ describe("API", () => {
     await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "SMENI_ME" })).rejects.toThrow(/тайната/i);
   });
 
+  // Задача #3 от спринт 1 (Codex, находка 22): точната граница. Числата са написани тук, не
+  // са взети от MIN_DALZHINA_TAINA — иначе намалена константа би минала незабелязано.
+  it("тайна от 31 знака се отказва, от 32 се приема", async () => {
+    const hranilishte = new HranilishtePamet();
+    await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "k".repeat(31) })).rejects.toThrow(/тайната/i);
+    await expect(sazdaiPrilozhenie({ hranilishte, kluchTaina: "k".repeat(32) })).resolves.toBeDefined();
+  });
+
   // R1 (stride.md): показанието трябва да носи своя произход — от кой адрес е дошло, коя
   // заявка го е донесла и как е удостоверено. Без това собственикът на уреда може да отрече
   // показание, а логовете на Docker се губят при `docker compose down`.

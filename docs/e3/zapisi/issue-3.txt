@@ -1,0 +1,32 @@
+# Задача #3 · точната минимална дължина на тайната (Codex, находка 22)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+
+## 1. Мутация: минималната дължина е намалена от 32 на 9
+$ git diff usluga/src/udostoveryavane.ts
+diff --git a/usluga/src/udostoveryavane.ts b/usluga/src/udostoveryavane.ts
+index 6404dc3..96d9ff3 100644
+--- a/usluga/src/udostoveryavane.ts
++++ b/usluga/src/udostoveryavane.ts
+@@ -3,7 +3,7 @@
+ import { createHmac, timingSafeEqual } from "node:crypto";
+ 
+ /** Най-малката дължина на тайната: 32 знака. По-къса (напр. примерната „SMENI_ME“) не се приема. */
+-export const MIN_DALZHINA_TAINA = 32;
++export const MIN_DALZHINA_TAINA = 9;
+ 
+ export function kluchNaElektromer(taina: string, elektromerId: string): string {
+   return createHmac("sha256", taina).update(elektromerId).digest("hex");
+
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:14Z, Node v22.23.5
+ ✓ test/api.test.ts > API > услугата отказва да тръгне без тайна или с къса тайна 3ms
+ × test/api.test.ts > API > тайна от 31 знака се отказва, от 32 се приема 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > тайна от 31 знака се отказва, от 32 се приема
+    173|   it("тайна от 31 знака се отказва, от 32 се приема", async () => {
+      Tests  1 failed | 21 passed (22)
+
+## 2. Без мутацията
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:14Z
+ ✓ test/api.test.ts > API > услугата отказва да тръгне без тайна или с къса тайна 2ms
+ ✓ test/api.test.ts > API > тайна от 31 знака се отказва, от 32 се приема 3ms
+      Tests  22 passed (22)
