@@ -5,6 +5,7 @@
 Нищо не се въвежда на ръка освен списъка на НАРОЧНО червените commit-и (тест преди код).
 """
 import json
+import os
 import statistics
 import sys
 from datetime import datetime
@@ -57,4 +58,5 @@ def main(pat: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    # Без аргумент — последният запазен запис. Скриптът не тегли нищо от GitHub: чете файла.
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs/e3/zapisi/github-runs-2026-12-15.json"))
