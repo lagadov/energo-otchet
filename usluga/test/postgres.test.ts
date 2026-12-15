@@ -35,10 +35,25 @@ const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
 describe.skipIf(!URL)("PostgreSQL", () => {
   let hranilishte: HranilishtePostgres;
   let app: Awaited<ReturnType<typeof sazdaiPrilozhenie>>;
-  // Дневникът не позволява изтриване, затова всеки пуск ползва нов електромер.
-  const id = `EM-${String(Math.floor(Math.random() * 10_000)).padStart(4, "0")}`;
+  // Дневникът не позволява изтриване, затова всеки пуск ползва нов електромер. Задача #16 от
+  // спринт 1 (Codex, находка 24): случаен номер от 10 000 може вече да е ползван с по-късни
+  // показания и тогава тестовете падат с 422 — случи се на 2026-12-15 при повторно ползвана
+  // база. Затова номерът се избира измежду онези, които базата още НЕ познава.
+  let id: string;
 
   beforeAll(async () => {
+    const pg = (await import("pg")).default;
+    const klient = new pg.Client({ connectionString: URL });
+    await klient.connect();
+    const r = await klient.query("SELECT DISTINCT elektromer_id FROM pokazaniya");
+    await klient.end();
+    const zaeti = new Set(r.rows.map((x: { elektromer_id: string }) => x.elektromer_id));
+    const svobodni = Array.from({ length: 10_000 }, (_, i) => `EM-${String(i).padStart(4, "0")}`).filter(
+      (x) => !zaeti.has(x),
+    );
+    if (svobodni.length === 0) throw new Error("Всички 10 000 номера на електромери са заети — пресъздай тестовата база.");
+    id = svobodni[Math.floor(Math.random() * svobodni.length)]!;
+
     hranilishte = new HranilishtePostgres(URL!);
     app = await sazdaiPrilozhenie({
       hranilishte,
