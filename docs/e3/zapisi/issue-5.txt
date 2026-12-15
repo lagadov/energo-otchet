@@ -1,0 +1,75 @@
+# Задача #5 · произходът носи същия номер на заявка като лога (Codex, находка 20)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+
+## 1а. Мутация: в базата се записва нов UUID вместо номера на заявката от лога
+$ git diff usluga/src/moduli/priemane.ts
+diff --git a/usluga/src/moduli/priemane.ts b/usluga/src/moduli/priemane.ts
+index 365c85e..365b197 100644
+--- a/usluga/src/moduli/priemane.ts
++++ b/usluga/src/moduli/priemane.ts
+@@ -1,3 +1,4 @@
++import { randomUUID } from "node:crypto";
+ import type { FastifyInstance } from "fastify";
+ import type { Pokazanie } from "../dogovor.js";
+ import type { Hranilishte } from "../hranilishte/tip.js";
+@@ -64,7 +65,7 @@ export async function marshrutiPriemane(
+         // електромера е удостоверен, а адресът и заявката свързват реда с лога.
+         const rezultat = await tx.zapishi(novo, {
+           adres: req.ip,
+-          zayavka: req.id,
++          zayavka: randomUUID(), // МУТАЦИЯ: друг UUID, не този от лога
+           udostoverenie: "hmac-sha256",
+         });
+         if (rezultat === "dublikat") {
+
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:28Z, Node v22.23.5
+ ✓ test/api.test.ts > API > R1: записва произхода на показанието — адрес, заявка, удостоверяване 21ms
+ ✓ test/api.test.ts > API > R1: номерът на заявката е уникален и не започва отначало при ново пускане 48ms
+ × test/api.test.ts > API > R1: произходът носи същия номер на заявка като лога 31ms
+ ✓ test/api.test.ts > API > R1: дубликат от друг адрес не сменя произхода на първото показание 30ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > R1: произходът носи същия номер на заявка като лога
+AssertionError: expected 'efc1a5a2-6a67-4184-95ae-63ad01af6479' to be '01231585-75dd-40b5-99a2-d57f0a3c5a9a' // Object.is equality
+      Tests  1 failed | 24 passed (25)
+
+## 1б. Мутация: дубликатът презаписва произхода (в хранилището в паметта)
+$ git diff usluga/src/hranilishte/pamet.ts
+diff --git a/usluga/src/hranilishte/pamet.ts b/usluga/src/hranilishte/pamet.ts
+index 512d385..570ade2 100644
+--- a/usluga/src/hranilishte/pamet.ts
++++ b/usluga/src/hranilishte/pamet.ts
+@@ -21,7 +21,11 @@ export class HranilishtePamet implements Hranilishte {
+     const ima = this.pokazaniya.some(
+       (x) => x.elektromerId === p.elektromerId && Date.parse(x.vreme) === Date.parse(p.vreme),
+     );
+-    if (ima) return null;
++    if (ima) { // МУТАЦИЯ: дубликатът презаписва произхода на първото показание
++      const parvo = this.pokazaniya.find((x) => x.elektromerId === p.elektromerId && Date.parse(x.vreme) === Date.parse(p.vreme))!;
++      this.proizhodi.set(parvo, { ...proizhod });
++      return null;
++    }
+     const kopie = { ...p };
+     this.pokazaniya.push(kopie);
+     this.proizhodi.set(kopie, { ...proizhod });
+
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:28Z
+ ✓ test/api.test.ts > API > R1: записва произхода на показанието — адрес, заявка, удостоверяване 22ms
+ ✓ test/api.test.ts > API > R1: номерът на заявката е уникален и не започва отначало при ново пускане 48ms
+ ✓ test/api.test.ts > API > R1: произходът носи същия номер на заявка като лога 31ms
+ × test/api.test.ts > API > R1: дубликат от друг адрес не сменя произхода на първото показание 36ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > R1: дубликат от друг адрес не сменя произхода на първото показание
+AssertionError: expected '10.0.0.9' to be '10.0.0.7' // Object.is equality
+      Tests  1 failed | 24 passed (25)
+
+## 2. Без мутация
+$ npx vitest run test/api.test.ts   # 2026-12-15T09:28Z
+ ✓ test/api.test.ts > API > R1: записва произхода на показанието — адрес, заявка, удостоверяване 20ms
+ ✓ test/api.test.ts > API > R1: номерът на заявката е уникален и не започва отначало при ново пускане 43ms
+ ✓ test/api.test.ts > API > R1: произходът носи същия номер на заявка като лога 28ms
+ ✓ test/api.test.ts > API > R1: дубликат от друг адрес не сменя произхода на първото показание 30ms
+      Tests  25 passed (25)
+
+**Какво не доказва.** И двата теста вървят срещу хранилището в паметта. Че PostgreSQL също пази
+първия произход, следва от `INSERT … ON CONFLICT DO NOTHING` в `postgres.ts`, но тук не е
+проверено с мутация срещу истинска база.

@@ -231,4 +231,31 @@ describe("API", () => {
       expect(otchet.statusCode).toBe(400);
     });
   }
+
+  // Задача #5 от спринт 1 (Codex, находка 20): целта на R1 е да се стигне от реда в базата до
+  // конкретната заявка в лога. Затова се сравнява със самия лог, не само формата на UUID.
+  it("R1: произходът носи същия номер на заявка като лога", async () => {
+    const redove: string[] = [];
+    const hranilishte = new HranilishtePamet();
+    const app = await sazdaiPrilozhenie({
+      hranilishte,
+      kluchTaina: TAINA,
+      chasovnik: () => SEGA,
+      logger: { level: "info", stream: { write: (red: string) => void redove.push(red) } },
+    });
+    const r = await app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    expect(r.statusCode).toBe(201);
+    const vLoga = redove.map((x) => JSON.parse(x)).find((x) => x.msg === "incoming request");
+    const proizhod = await hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
+    expect(vLoga?.reqId).toBeDefined();
+    expect(proizhod?.zayavka).toBe(vLoga.reqId);
+  });
+
+  it("R1: дубликат от друг адрес не сменя произхода на първото показание", async () => {
+    await ctx.app.inject({ ...pokazanie("2026-11-27T11:00:00Z", 1000), remoteAddress: "10.0.0.7" });
+    const dublikat = await ctx.app.inject({ ...pokazanie("2026-11-27T11:00:00Z", 1000), remoteAddress: "10.0.0.9" });
+    expect(dublikat.statusCode).toBe(409);
+    const proizhod = await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
+    expect(proizhod?.adres).toBe("10.0.0.7");
+  });
 });
