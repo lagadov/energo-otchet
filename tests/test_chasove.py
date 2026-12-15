@@ -42,6 +42,31 @@ class TestChasove(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "застъпва"):
             po_etapi(redove)
 
+    # Задача #10 от спринт 1 (Codex, находка 32): strptime приема „9:00“ без водеща нула, но
+    # застъпването се сравняваше като низове — „9:30“ > „10:00“, защото „9“ > „1“.
+    def test_zastapvane_bez_vodeshta_nula(self):
+        redove = [
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "9:00", "край": "10:00"},
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "09:30", "край": "10:30"},
+        ]
+        with self.assertRaisesRegex(ValueError, "застъпва"):
+            po_etapi(redove)
+
+    def test_zastapvane_prez_desetiya_chas(self):
+        redove = [
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "9:30", "край": "10:30"},
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "10:00", "край": "11:00"},
+        ]
+        with self.assertRaisesRegex(ValueError, "застъпва"):
+            po_etapi(redove)
+
+    def test_bez_vodeshta_nula_bez_zastapvane(self):
+        redove = [
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "9:00", "край": "9:30"},
+            {"дата": "2026-12-15", "етап": "Е3", "начало": "10:00", "край": "11:00"},
+        ]
+        self.assertEqual(dict(po_etapi(redove)), {"Е3": 1.5})
+
     def test_razlichni_dni_ne_se_zastapvat(self):
         redove = [
             {"дата": "2026-11-26", "етап": "Е1", "начало": "12:06", "край": "16:30"},

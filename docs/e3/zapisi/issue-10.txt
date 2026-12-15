@@ -1,0 +1,19 @@
+# Задача #10 · chasove.py хваща застъпване при „9:00“ и „09:30“ (Codex, находка 32) — тест преди код
+# Стъпка 1 от 2: само тестовете, без кода. Очаквано: двата теста за застъпване падат.
+
+$ python3 -m unittest discover -s tests -v   # 2026-12-15T10:03Z, Python 3.10.12
+test_bez_vodeshta_nula_bez_zastapvane (test_chasove.TestChasove) ... ok
+test_krai_predi_nachalo (test_chasove.TestChasove) ... ok
+test_latinsko_e_e_greshka (test_chasove.TestChasove) ... ok
+test_minuti (test_chasove.TestChasove) ... ok
+test_nepalen_red_kazva_koi (test_chasove.TestChasove) ... ok
+test_po_etapi (test_chasove.TestChasove) ... ok
+test_razlichni_dni_ne_se_zastapvat (test_chasove.TestChasove) ... ok
+test_zastapvane (test_chasove.TestChasove) ... ok
+test_zastapvane_bez_vodeshta_nula (test_chasove.TestChasove) ... FAIL
+test_zastapvane_prez_desetiya_chas (test_chasove.TestChasove) ... FAIL
+test_desetichni_chasove_i_minuti (test_chasove.TestZapis) ... ok
+AssertionError: ValueError not raised
+AssertionError: ValueError not raised
+Ran 11 tests in 0.008s
+FAILED (failures=2)
