@@ -1,0 +1,42 @@
+# Задача #2 · удостоверяването е преди всяко четене от базата
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+
+## 1. Мутация: priemane.ts чете последното показание ПРЕДИ проверката на ключа
+$ git diff usluga/src/moduli/priemane.ts
+diff --git a/usluga/src/moduli/priemane.ts b/usluga/src/moduli/priemane.ts
+index 365c85e..26b2ccc 100644
+--- a/usluga/src/moduli/priemane.ts
++++ b/usluga/src/moduli/priemane.ts
+@@ -35,6 +35,7 @@ export async function marshrutiPriemane(
+     async (req, reply) => {
+       // Пълно посредничество (ADR-0004): всяко показание минава през проверка на ключа,
+       // преди да се прочете или запише каквото и да е.
++      await hranilishte.posledno(req.body.elektromerId); // МУТАЦИЯ: четене преди ключа
+       if (!proveriKluch(kluchTaina, req.body.elektromerId, req.headers.authorization)) {
+         req.log.warn({ elektromerId: req.body.elektromerId }, "отказано: липсващ или грешен ключ");
+         return reply.code(401).send({ greshka: "Липсващ или грешен ключ на електромера." });
+
+$ npx vitest run test/udostoveryavane.test.ts   # 2026-12-15T09:00Z, Node v22.23.5
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание без ключ се отказва с 401 и не се записва 98ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с ключа на друг електромер се отказва с 401 37ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с грешен ключ се отказва с 401 18ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с верния ключ се приема 30ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > T1: чуждо завишено показание не поврежда дневника — следващото истинско минава 55ms
+ × test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > отказ без ключ: хранилището не е извикано нито веднъж 25ms
+   → expected "posledno" to not be called at all, but actually been called 1 times
+ × test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > отказ с чужд ключ: хранилището не е извикано нито веднъж 18ms
+   → expected "posledno" to not be called at all, but actually been called 1 times
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected "posledno" to not be called at all, but actually been called 1 times
+      Tests  2 failed | 5 passed (7)
+
+## 2. Без мутацията (кодът, какъвто е)
+$ npx vitest run test/udostoveryavane.test.ts   # 2026-12-15T09:00Z
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание без ключ се отказва с 401 и не се записва 95ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с ключа на друг електромер се отказва с 401 25ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с грешен ключ се отказва с 401 17ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > показание с верния ключ се приема 25ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > T1: чуждо завишено показание не поврежда дневника — следващото истинско минава 38ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > отказ без ключ: хранилището не е извикано нито веднъж 14ms
+ ✓ test/udostoveryavane.test.ts > удостоверяване на електромера (S1 + T1) > отказ с чужд ключ: хранилището не е извикано нито веднъж 19ms
+      Tests  7 passed (7)

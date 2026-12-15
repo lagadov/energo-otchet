@@ -1,7 +1,7 @@
 // Задача 7 от Е2: заплахи S1 + T1 (docs/e2/stride.md), решение ADR-0004.
 // Тези тестове са написани ПРЕДИ поправката и трябва да паднат без нея.
 import { createHmac } from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePamet } from "../src/hranilishte/pamet.js";
 
@@ -69,4 +69,19 @@ describe("удостоверяване на електромера (S1 + T1)", (
     const istinsko = await app.inject(pokazanie("EM-0001", "2026-11-27T11:30:00Z", 1300, "EM-0001"));
     expect(istinsko.statusCode).toBe(201);
   });
+
+  // Задача #2 от спринт 1 (Codex, находка 23): отказът трябва да е ПРЕДИ всяко докосване на
+  // базата — иначе неудостоверени заявки заемат връзки от пула (D1) и четат данни.
+  for (const [ime, kluchZa] of [["без ключ", undefined], ["с чужд ключ", "EM-0002"]] as const) {
+    it(`отказ ${ime}: хранилището не е извикано нито веднъж`, async () => {
+      const posledovatelno = vi.spyOn(hranilishte, "posledovatelno");
+      const posledno = vi.spyOn(hranilishte, "posledno");
+      const zapishi = vi.spyOn(hranilishte, "zapishi");
+      const r = await app.inject(pokazanie("EM-0001", "2026-11-27T11:00:00Z", 1000, kluchZa));
+      expect(r.statusCode).toBe(401);
+      expect(posledovatelno).not.toHaveBeenCalled();
+      expect(posledno).not.toHaveBeenCalled();
+      expect(zapishi).not.toHaveBeenCalled();
+    });
+  }
 });
