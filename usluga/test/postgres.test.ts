@@ -101,4 +101,33 @@ describe.skipIf(!URL)("PostgreSQL", () => {
     expect(red.rows[0]).toMatchObject({ adres: "10.0.0.7", udostoverenie: "hmac-sha256" });
     expect(red.rows[0].zayavka).toMatch(/^[0-9a-f-]{36}$/);
   });
+
+  // Задача #6 от спринт 1 (Codex, находка 17): JavaScript различава милисекунди, PostgreSQL —
+  // микросекунди. Без свеждането до милисекунди в priemane.ts „.000Z“ и „.0004Z“ са един
+  // момент за правилата, но два различни реда в базата. Хранилището в паметта не го вижда,
+  // защото само сравнява с Date.parse — затова тестът е тук, срещу истинската база.
+  it("„.000Z“ и „.0004Z“ са един запис: второто е 409, в базата има един ред", async () => {
+    // Време след всичко, което може вече да е записано за този електромер (Codex, находка 24).
+    const sekunda = new Date(Date.parse("2050-01-01T00:00:00Z") + Math.floor(Math.random() * 1e8) * 1000)
+      .toISOString()
+      .slice(0, 19);
+    const izprati = (vreme: string) =>
+      app.inject({
+        method: "POST",
+        url: "/api/pokazaniya",
+        headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, id)}` },
+        payload: { elektromerId: id, vreme, energiyaWh: 900_000_000 }, // над всичко от другите тестове
+      });
+    expect((await izprati(`${sekunda}.000Z`)).statusCode).toBe(201);
+    expect((await izprati(`${sekunda}.0004Z`)).statusCode).toBe(409);
+    const pg = (await import("pg")).default;
+    const klient = new pg.Client({ connectionString: URL });
+    await klient.connect();
+    const r = await klient.query(
+      "SELECT count(*)::int AS broi FROM pokazaniya WHERE elektromer_id = $1 AND vreme >= $2 AND vreme < $3",
+      [id, `${sekunda}.000Z`, `${sekunda}.001Z`],
+    );
+    await klient.end();
+    expect(r.rows[0].broi).toBe(1);
+  });
 });

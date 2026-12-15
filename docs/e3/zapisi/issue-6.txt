@@ -1,0 +1,32 @@
+# Задача #6 · милисекунди срещу PostgreSQL (Codex, находка 17)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+# База: PostgreSQL 16.15 локално; в конвейера — PostgreSQL 18.
+
+## 1. Мутация: времето не се свежда до милисекунди
+$ git diff usluga/src/moduli/priemane.ts
+-      const novo: Pokazanie = { ...req.body, vreme: new Date(req.body.vreme).toISOString() };
++      const novo: Pokazanie = { ...req.body }; // МУТАЦИЯ: без свеждане до милисекунди
+
+$ npx vitest run test/postgres.test.ts test/api.test.ts   # 2026-12-15T09:36Z, Node v22.23.5
+ ✓ test/api.test.ts > API > време с точност под милисекунда се свежда до милисекунди — дубликат, 409 33ms
+ × test/postgres.test.ts > PostgreSQL > „.000Z“ и „.0004Z“ са един запис: второто е 409, в базата има един ред 7ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/postgres.test.ts > PostgreSQL > „.000Z“ и „.0004Z“ са един запис: второто е 409, в базата има един ред
+AssertionError: expected 201 to be 409 // Object.is equality
+    122|     expect((await izprati(`${sekunda}.0004Z`)).statusCode).toBe(409);
+      Tests  1 failed | 28 passed (29)
+
+Старият тест в api.test.ts (хранилището в паметта) минава и при мутацията — точно находката на
+Codex: паметта сравнява с Date.parse и сама губи микросекундите. Новият, срещу PostgreSQL, пада.
+
+## 2. Без мутация
+$ npx vitest run test/postgres.test.ts test/api.test.ts   # 2026-12-15T09:36Z
+ ✓ test/postgres.test.ts > PostgreSQL > „.000Z“ и „.0004Z“ са един запис: второто е 409, в базата има един ред 8ms
+ ✓ test/api.test.ts > API > време с точност под милисекунда се свежда до милисекунди — дубликат, 409 31ms
+      Tests  29 passed (29)
+
+**Какво не доказва.** Записът е с PostgreSQL 16 локално; конвейерът пуска същия тест с
+PostgreSQL 18 при commit-а, който затваря задачата. Електромерът в теста е избран случайно
+от 10 000 номера (Codex, находка 24): при повторно използвана база има малък шанс за
+съвпадение; затова времето е след всичко, което другите тестове записват, и енергията е над
+тяхната.
