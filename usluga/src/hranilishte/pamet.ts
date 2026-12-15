@@ -1,5 +1,5 @@
 import type { Konsumaciya, Pokazanie, Proizhod, Signal } from "../dogovor.js";
-import type { Hranilishte } from "./tip.js";
+import type { Hranilishte, Zdrave } from "./tip.js";
 
 /**
  * Закъснение като при истинска база. Без него операциите приключват мигновено,
@@ -114,8 +114,8 @@ export class HranilishtePamet implements Hranilishte {
     return tazi;
   }
 
-  async zdrave(): Promise<boolean> {
-    return true;
+  async zdrave(): Promise<Zdrave> {
+    return { ok: true };
   }
 
   async zatvori(): Promise<void> {}

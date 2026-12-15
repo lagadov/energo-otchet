@@ -1,6 +1,6 @@
 import pg from "pg";
 import type { Konsumaciya, Pokazanie, Proizhod, Signal, VidSignal } from "../dogovor.js";
-import type { Hranilishte } from "./tip.js";
+import type { Hranilishte, Zdrave } from "./tip.js";
 
 // bigint от PostgreSQL идва като низ; стойностите ни са под 2^53, затова ги превръщаме в число.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
@@ -124,16 +124,36 @@ export class HranilishtePostgres implements Hranilishte {
     }));
   }
 
-  async zdrave(): Promise<boolean> {
+  async zdrave(): Promise<Zdrave> {
     try {
       await this.db.query("SELECT 1");
-      return true;
-    } catch {
-      return false;
+      return { ok: true };
+    } catch (e) {
+      const prichina = prichinaZaOtkaz(e);
+      return prichina === "drugo" ? { ok: false, prichina, kod: kodNa(e) } : { ok: false, prichina };
     }
   }
 
   async zatvori(): Promise<void> {
     await this.pool?.end();
   }
+}
+
+const kodNa = (e: unknown): string | undefined =>
+  typeof e === "object" && e !== null && typeof (e as { code?: unknown }).code === "string"
+    ? (e as { code: string }).code
+    : undefined;
+
+/**
+ * Защо връзката с базата не стана (задача #9 от спринт 1). Гледа само кода на грешката —
+ * никога съобщението, в което може да има адрес. 28P01 и 28000 са кодовете на PostgreSQL за
+ * отказана парола и отказан достъп; останалите са мрежови грешки на Node.
+ */
+export function prichinaZaOtkaz(e: unknown): "udostoveryavane" | "nedostapna" | "drugo" {
+  const kod = kodNa(e);
+  if (kod === "28P01" || kod === "28000") return "udostoveryavane";
+  if (kod && ["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "ECONNRESET", "EHOSTUNREACH"].includes(kod)) {
+    return "nedostapna";
+  }
+  return "drugo";
 }

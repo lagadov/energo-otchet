@@ -60,9 +60,23 @@ export async function sazdaiPrilozhenie({
   await marshrutiOtcheti(app, hranilishte);
   await marshrutiSignali(app, hranilishte);
 
-  app.get("/health", { schema: { hide: true } }, async (_req, reply) => {
-    const ok = await hranilishte.zdrave();
-    return reply.code(ok ? 200 : 503).send({ status: ok ? "ok" : "bazata ne otgovarya" });
+  // Задача #9 от спринт 1: на 2026-12-13 тук имаше само 503 и причината се търсеше на ръка.
+  // Сега причината е в лога; отговорът към клиента остава кратък и без подробности.
+  const OBYASNENIE = {
+    udostoveryavane:
+      "удостоверяването в базата е отказано — паролата в .env не съвпада с тази, която базата помни; " +
+      "при смяна на паролите е нужно docker compose down -v (ADR-0005)",
+    nedostapna: "базата не отговаря — контейнерът на базата или мрежата vatreshna",
+    drugo: "неочаквана грешка",
+  } as const;
+  app.get("/health", { schema: { hide: true } }, async (req, reply) => {
+    const zdrave = await hranilishte.zdrave();
+    if (zdrave.ok) return reply.code(200).send({ status: "ok" });
+    req.log.warn(
+      { prichina: zdrave.prichina, kod: zdrave.kod },
+      `Базата е недостъпна: ${OBYASNENIE[zdrave.prichina]}`,
+    );
+    return reply.code(503).send({ status: "bazata ne otgovarya" });
   });
 
   app.get("/openapi.json", { schema: { hide: true } }, async () => app.swagger());

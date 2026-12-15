@@ -5,6 +5,13 @@ import type { Konsumaciya, Pokazanie, Proizhod, Signal } from "../dogovor.js";
  * PostgreSQL (в работа) и в паметта (в тестовете).
  * Няма операции за промяна или изтриване — дневникът само се допълва.
  */
+/**
+ * Резултат от здравната проверка. При отказ — причината, за лога (задача #9 от спринт 1):
+ * „udostoveryavane“ — базата отговаря, но отказва паролата; „nedostapna“ — базата не
+ * отговаря; „drugo“ — всичко останало. Никога не носи паролата или адреса.
+ */
+export type Zdrave = { ok: true } | { ok: false; prichina: "udostoveryavane" | "nedostapna" | "drugo"; kod?: string };
+
 export interface Hranilishte {
   /** Последното записано показание на електромера или null. */
   posledno(elektromerId: string): Promise<Pokazanie | null>;
@@ -26,7 +33,7 @@ export interface Hranilishte {
    * четат едно и също „предишно“ и намаляващ регистър минава без сигнал.
    */
   posledovatelno<T>(elektromerId: string, rabota: (h: Hranilishte) => Promise<T>): Promise<T>;
-  /** true, ако хранилището отговаря. */
-  zdrave(): Promise<boolean>;
+  /** Дали хранилището отговаря, а ако не — защо. */
+  zdrave(): Promise<Zdrave>;
   zatvori(): Promise<void>;
 }
