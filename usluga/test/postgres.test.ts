@@ -180,4 +180,17 @@ describe.skipIf(!URL)("PostgreSQL", () => {
     expect(p.rows[0].broi).toBe(0); // показанието и произходът са в един ред
     expect(s.rows[0].broi).toBe(0);
   });
+
+  // Задача #9: същото срещу истинската база — грешна парола дава „удостоверяване“, не
+  // „недостъпна“. Това е точно случаят от 2026-12-13.
+  it("здраве с грешна парола: причината е удостоверяване", async () => {
+    const adres = new globalThis.URL(URL!);
+    adres.password = "napalno-greshna-parola-za-testa";
+    const greshna = new HranilishtePostgres(adres.toString());
+    try {
+      expect(await greshna.zdrave()).toEqual({ ok: false, prichina: "udostoveryavane" });
+    } finally {
+      await greshna.zatvori();
+    }
+  });
 });

@@ -1,0 +1,21 @@
+# Задача #9 · здравната проверка казва защо базата е недостъпна — нова функция, тест преди код
+# Стъпка 1 от 2: само тестовете, без кода. Очаквано: новите тестове падат.
+# База: PostgreSQL 16.15 локално, празна, удостоверяване scram-sha-256 по TCP; Node v22.23.5
+
+$ npx vitest run test/zdrave.test.ts test/postgres.test.ts   # 2026-12-15T09:51Z
+ ✓ test/postgres.test.ts > PostgreSQL > 30 едновременни показания: регистърът в базата никога не намалява 134ms
+ ✓ test/postgres.test.ts > PostgreSQL > потребителят на приложението не може да променя или изтрива показания 8ms
+ ✓ test/postgres.test.ts > PostgreSQL > R1: произходът на показанието се пази в базата, не само в лога 9ms
+ ✓ test/postgres.test.ts > PostgreSQL > „.000Z“ и „.0004Z“ са един запис: второто е 409, в базата има един ред 10ms
+ ✓ test/postgres.test.ts > PostgreSQL > отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL) 15ms
+ × test/postgres.test.ts > PostgreSQL > здраве с грешна парола: причината е удостоверяване 9ms
+   → expected false to deeply equal { ok: false, …(1) }
+ × test/zdrave.test.ts > здравна проверка: защо базата е недостъпна > грешката на базата се разпознава: удостоверяване, недостъпна, друго 3ms
+   → prichinaZaOtkaz is not a function
+ × test/zdrave.test.ts > здравна проверка: защо базата е недостъпна > отказано удостоверяване: 503 и причината в лога, без паролата 114ms
+   → expected 200 to be 503 // Object.is equality
+ × test/zdrave.test.ts > здравна проверка: защо базата е недостъпна > базата не отговаря: 503 и друга причина в лога 25ms
+   → expected 200 to be 503 // Object.is equality
+ ✓ test/zdrave.test.ts > здравна проверка: защо базата е недостъпна > здрава база: 200 и без предупреждение 13ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+      Tests  4 failed | 6 passed (10)
