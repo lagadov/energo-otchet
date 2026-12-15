@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Signal } from "../src/dogovor.js";
+import type { Hranilishte } from "../src/hranilishte/tip.js";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePamet } from "../src/hranilishte/pamet.js";
 import { kluchNaElektromer } from "../src/udostoveryavane.js";
@@ -6,6 +8,28 @@ import { kluchNaElektromer } from "../src/udostoveryavane.js";
 const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
 
 const SEGA = new Date("2026-11-27T12:00:00Z");
+
+/**
+ * Задача #7 от спринт 1 (Codex, находка 18): отказ СЛЕД като показанието вече е записано.
+ * Обвива транзакцията така, че записът на сигнала минава и веднага след него се хвърля
+ * грешка — нищо от транзакцията не бива да остане: нито показанието, нито произходът, нито
+ * сигналът. Работи еднакво с двете хранилища.
+ */
+function otkazSledZapisa(hranilishte: Hranilishte) {
+  const istinsko = hranilishte.posledovatelno.bind(hranilishte);
+  return vi.spyOn(hranilishte, "posledovatelno").mockImplementation((id, rabota) =>
+    istinsko(id, (tx) =>
+      rabota(
+        Object.assign(Object.create(tx) as Hranilishte, {
+          zapishiSignal: async (s: Signal) => {
+            await tx.zapishiSignal(s);
+            throw new Error("изкуствен отказ след записа на показанието и сигнала");
+          },
+        }),
+      ),
+    ),
+  );
+}
 
 async function prilozhenie() {
   const hranilishte = new HranilishtePamet();
@@ -257,5 +281,16 @@ describe("API", () => {
     expect(dublikat.statusCode).toBe(409);
     const proizhod = await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:00:00.000Z");
     expect(proizhod?.adres).toBe("10.0.0.7");
+  });
+
+  it("отказ след записа: не остават нито показание, нито произход, нито сигнал (паметта)", async () => {
+    await ctx.app.inject(pokazanie("2026-11-27T11:00:00Z", 1000));
+    otkazSledZapisa(ctx.hranilishte);
+    // 80 000 W — правилата искат сигнал „скок“, а записът на сигнала е последната стъпка.
+    const r = await ctx.app.inject(pokazanie("2026-11-27T11:15:00Z", 21000));
+    expect(r.statusCode).toBe(500);
+    expect(ctx.hranilishte.pokazaniya).toHaveLength(1);
+    expect(await ctx.hranilishte.proizhodNa("EM-0001", "2026-11-27T11:15:00.000Z")).toBeNull();
+    expect(ctx.hranilishte.signaliSpisak).toHaveLength(0);
   });
 });

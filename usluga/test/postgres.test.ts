@@ -1,9 +1,33 @@
 // Тестове срещу истинска PostgreSQL. Пускат се, когато е зададен TEST_DATABASE_URL
 // (в конвейера — да; локално — по желание). Иначе се прескачат.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import type { Signal } from "../src/dogovor.js";
+import type { Hranilishte } from "../src/hranilishte/tip.js";
 import { sazdaiPrilozhenie } from "../src/app.js";
 import { HranilishtePostgres } from "../src/hranilishte/postgres.js";
 import { kluchNaElektromer } from "../src/udostoveryavane.js";
+
+/**
+ * Задача #7 от спринт 1 (Codex, находка 18): отказ СЛЕД като показанието вече е записано.
+ * Обвива транзакцията така, че записът на сигнала минава и веднага след него се хвърля
+ * грешка — нищо от транзакцията не бива да остане: нито показанието, нито произходът, нито
+ * сигналът. Работи еднакво с двете хранилища.
+ */
+function otkazSledZapisa(hranilishte: Hranilishte) {
+  const istinsko = hranilishte.posledovatelno.bind(hranilishte);
+  return vi.spyOn(hranilishte, "posledovatelno").mockImplementation((id, rabota) =>
+    istinsko(id, (tx) =>
+      rabota(
+        Object.assign(Object.create(tx) as Hranilishte, {
+          zapishiSignal: async (s: Signal) => {
+            await tx.zapishiSignal(s);
+            throw new Error("изкуствен отказ след записа на показанието и сигнала");
+          },
+        }),
+      ),
+    ),
+  );
+}
 
 const URL = process.env.TEST_DATABASE_URL;
 const TAINA = "taina-samo-za-testove-dalga-pone-32-znaka";
@@ -129,5 +153,31 @@ describe.skipIf(!URL)("PostgreSQL", () => {
     );
     await klient.end();
     expect(r.rows[0].broi).toBe(1);
+  });
+
+  it("отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL)", async () => {
+    const t0 = Date.parse("2060-01-01T00:00:00Z") + Math.floor(Math.random() * 1e8) * 1000;
+    const izprati = (vreme: string, energiyaWh: number) =>
+      app.inject({
+        method: "POST",
+        url: "/api/pokazaniya",
+        headers: { authorization: `Bearer ${kluchNaElektromer(TAINA, id)}` },
+        payload: { elektromerId: id, vreme, energiyaWh },
+      });
+    const parvo = new Date(t0).toISOString();
+    const vtoro = new Date(t0 + 15 * 60_000).toISOString();
+    expect((await izprati(parvo, 2_000_000_000)).statusCode).toBe(201);
+    const shpion = otkazSledZapisa(hranilishte);
+    // +20 000 Wh за 15 минути = 80 000 W → сигнал „скок“ след записа, после изкуствена грешка
+    expect((await izprati(vtoro, 2_000_020_000)).statusCode).toBe(500);
+    shpion.mockRestore();
+    const pg = (await import("pg")).default;
+    const klient = new pg.Client({ connectionString: URL });
+    await klient.connect();
+    const p = await klient.query("SELECT count(*)::int AS broi FROM pokazaniya WHERE elektromer_id = $1 AND vreme = $2", [id, vtoro]);
+    const s = await klient.query("SELECT count(*)::int AS broi FROM signali WHERE elektromer_id = $1 AND vreme = $2", [id, vtoro]);
+    await klient.end();
+    expect(p.rows[0].broi).toBe(0); // показанието и произходът са в един ред
+    expect(s.rows[0].broi).toBe(0);
   });
 });

@@ -1,0 +1,42 @@
+# Задача #7 · връщане назад след вече записано показание (Codex, находка 18)
+# Точка 1 от определението за завършено: тестът е видян да пада при временно махната защита.
+# База: PostgreSQL 16.15 локално; в конвейера — PostgreSQL 18.
+
+Сценарий и в двете хранилища: първо показание; второто е +20 000 Wh за 15 мин (80 000 W), така
+че правилата искат сигнал „скок“. Записът на показанието минава, записът на сигнала минава и
+веднага след него тестът хвърля изкуствена грешка. Очаква се 500 и нищо от второто показание.
+
+## 1а. Мутация: хранилището в паметта не маха записаните показания при грешка
+$ git diff usluga/src/hranilishte/pamet.ts
+-          for (const x of dobaveniP) {
+-            this.pokazaniya.splice(this.pokazaniya.indexOf(x), 1);
+-            this.proizhodi.delete(x);
+-          }
++          // МУТАЦИЯ: записаните показания и произходът им остават
+
+$ npx vitest run test/postgres.test.ts test/api.test.ts   # 2026-12-15T09:41Z, Node v22.23.5
+ × test/api.test.ts > API > отказ след записа: не остават нито показание, нито произход, нито сигнал (паметта) 38ms
+ ✓ test/postgres.test.ts > PostgreSQL > отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL) 12ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/api.test.ts > API > отказ след записа: не остават нито показание, нито произход, нито сигнал (паметта)
+AssertionError: expected [ …(2) ] to have a length of 1 but got 2
+      Tests  1 failed | 30 passed (31)
+
+## 1б. Мутация: PostgreSQL потвърждава (COMMIT) вместо да връща назад (ROLLBACK) при грешка
+$ git diff usluga/src/hranilishte/postgres.ts
+-      await vrazka.query("ROLLBACK");
++      await vrazka.query("COMMIT"); // МУТАЦИЯ: вместо ROLLBACK
+
+$ npx vitest run test/postgres.test.ts test/api.test.ts   # 2026-12-15T09:41Z
+ ✓ test/api.test.ts > API > отказ след записа: не остават нито показание, нито произход, нито сигнал (паметта) 38ms
+ × test/postgres.test.ts > PostgreSQL > отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL) 20ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/postgres.test.ts > PostgreSQL > отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL)
+AssertionError: expected 1 to be +0 // Object.is equality
+      Tests  1 failed | 30 passed (31)
+
+## 2. Без мутация
+$ npx vitest run test/postgres.test.ts test/api.test.ts   # 2026-12-15T09:41Z
+ ✓ test/postgres.test.ts > PostgreSQL > отказ след записа: ROLLBACK маха показанието, произхода и сигнала (PostgreSQL) 15ms
+ ✓ test/api.test.ts > API > отказ след записа: не остават нито показание, нито произход, нито сигнал (паметта) 40ms
+      Tests  31 passed (31)
