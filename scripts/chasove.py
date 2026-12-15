@@ -18,6 +18,12 @@ def minuti(nachalo: str, krai: str) -> int:
     return int((t1 - t0).total_seconds() // 60)
 
 
+def v_minuti(chas: str) -> int:
+    """„9:05“ и „09:05“ → 545: минути от началото на деня."""
+    t = datetime.strptime(chas, "%H:%M")
+    return t.hour * 60 + t.minute
+
+
 def po_etapi(redove) -> "OrderedDict[str, float]":
     """Връща {етап: часове}, закръглени до 0.1, в реда на първо появяване."""
     return OrderedDict((e, round(m / 60, 1)) for e, m in minuti_po_etapi(redove).items())
@@ -47,8 +53,10 @@ def minuti_po_etapi(redove) -> "OrderedDict[str, int]":
         except ValueError as e:
             raise ValueError(f"ред {nomer}: {e}") from e
         data = (red.get("дата") or "").strip()
+        # Сравнява се като време, не като текст: „9:30“ > „10:00“ като текст (Codex, находка 32).
+        t0, t1 = v_minuti(nachalo), v_minuti(krai)
         for drug_nomer, (d, n, k) in vidyani.items():
-            if d == data and nachalo < k and n < krai:
+            if d == data and t0 < v_minuti(k) and v_minuti(n) < t1:
                 raise ValueError(
                     f"ред {nomer} ({data} {nachalo}–{krai}) се застъпва с ред {drug_nomer} ({n}–{k}) — "
                     "едно и също време не може да се брои два пъти"

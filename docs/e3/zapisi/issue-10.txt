@@ -17,3 +17,18 @@ AssertionError: ValueError not raised
 AssertionError: ValueError not raised
 Ran 11 tests in 0.008s
 FAILED (failures=2)
+
+# Стъпка 2 от 2: кодът. Очаквано: всичко минава.
+$ python3 -m unittest discover -s tests -v   # 2026-12-15T10:06Z
+test_bez_vodeshta_nula_bez_zastapvane (test_chasove.TestChasove) ... ok
+test_zastapvane (test_chasove.TestChasove) ... ok
+test_zastapvane_bez_vodeshta_nula (test_chasove.TestChasove) ... ok
+test_zastapvane_prez_desetiya_chas (test_chasove.TestChasove) ... ok
+Ran 11 tests in 0.004s
+OK
+
+$ python3 scripts/chasove.py   # истинският sesii.csv — без нови застъпвания
+Е1	14,3 ч (14 ч 20 мин)
+Портфолио	5,9 ч (5 ч 55 мин)
+Е2	13,2 ч (13 ч 10 мин)
+Е3	1,9 ч (1 ч 55 мин)
