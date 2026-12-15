@@ -1,0 +1,51 @@
+# Непредвиден отказ, открит чрез наблюдаемостта — услугата unhealthy, защото базата помни старите пароли
+#
+# ПРОИЗХОД НА ЗАПИСА — прочети преди всичко друго:
+# Двата откъса по-долу са изходът от терминала на автора (Git Bash, Windows), копиран дословно в
+# разговора с агента в момента на случката. Оригиналните контейнери и логове са унищожени на
+# 13.12 в 00:39 с `docker compose down -v` (поправката), затова по-добър запис не съществува.
+# Агентът не е съставял нищо от изхода; добавени са само тези коментари и хронологията.
+
+## 1. 2026-12-08, 13:29 (местно време) — системата не тръгва; здравната проверка на Docker отбелязва услугата
+$ docker compose up -d --wait
+[+] up 4/4
+ ✔ Container energo-otchet-baza-1      Healthy                                                                                                                                                   0.0s
+ ✘ Container energo-otchet-usluga-1    Error dependency usluga failed to start                                                                                                                   0.0s
+ ✘ Container energo-otchet-tablo-1     not started: condition "service_healthy" of service "usluga" not met                                                                                      0.0s
+ ✘ Container energo-otchet-simulator-1 not started: condition "service_healthy" of service "usluga" not met                                                                                      0.0s
+dependency failed to start: container energo-otchet-usluga-1 is unhealthy
+
+## 2. 2026-12-13, 00:29 — логът на услугата: процесът е жив и отговаря, но /health дава 503 на всеки 10 s
+$ docker compose logs usluga --tail 30
+:36500},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114492526,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-q","res":{"statusCode":503},"responseTime":4.221942000003764,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114502558,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-r","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":47102},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114502562,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-r","res":{"statusCode":503},"responseTime":4.063362999993842,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114512596,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-s","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":56322},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114512601,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-s","res":{"statusCode":503},"responseTime":4.4914329999592155,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114522636,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-t","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":47578},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114522640,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-t","res":{"statusCode":503},"responseTime":4.743520999967586,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114532674,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-u","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":35326},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114532678,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-u","res":{"statusCode":503},"responseTime":4.238125999982003,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114542711,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-v","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":48766},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114542715,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-v","res":{"statusCode":503},"responseTime":4.424989000021014,"msg":"request completed"}
+usluga-1  | {"level":30,"time":1797114552750,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-w","req":{"method":"GET","url":"/health","host":"127.0.0.1:3000","remoteAddress":"127.0.0.1","remotePort":43900},"msg":"incoming request"}
+usluga-1  | {"level":30,"time":1797114552755,"pid":1,"hostname":"4e32f2820ff3","reqId":"req-w","res":{"statusCode":503},"responseTime":4.721759999985807,"msg":"request completed"}
+
+## Хронология (от разговора и commit-ите; не е машинен запис)
+- 08.12, 13:29 — Docker обявява `usluga` за unhealthy: здравната проверка (`/health`) не минава.
+- 13.12, 00:29 — логът показва жив процес и 503 на всяка здравна проверка: базата не приема услугата.
+- 13.12, 00:35 — `docker compose logs baza | grep -iE "authentication failed|FATAL"` показва отказано
+  удостоверяване на `energo_app` (изходът не е запазен — потвърдено от автора в разговора).
+  Причина: паролите в `.env` са сменени на 07.12, а томът на базата помни старите — PostgreSQL ги
+  задава само при първото създаване на тома.
+- 13.12, 00:39 — поправка: `docker compose down -v`, `up --build --wait` — четирите контейнера Healthy.
+- 13.12 — записано като цена и граница на валидност в ADR-0005 и в README.
+- 15.12 — задача #9: `/health` вече пише в лога причината („удостоверяването в базата е отказано…
+  down -v“), за да не се търси на ръка следващия път (commit-и 1f195df → bc9df47).
+
+## Какво доказва и какво не
+Доказва: отказът не е бил предвиден от тестовете (всички минаваха) и е открит от наблюдаемостта на
+работещата система — здравната проверка на Docker и логът на услугата, не от тест.
+Не доказва: че логът е пълен — копиран е откъс от последните 30 реда, а причината (отказаното
+удостоверяване) е видяна в лога на базата, чийто изход не е запазен.
