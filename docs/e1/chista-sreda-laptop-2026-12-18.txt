@@ -1,0 +1,38 @@
+# Изграждане на чиста машина — лаптоп, 2026-12-18
+# Произход: изходът е копиран дословно от терминала (Git Bash) на автора и предаден в разговора
+# с агента; агентът го е записал в този файл. Машината няма Node.js; Git, WSL и Docker Desktop са
+# инсталирани същата вечер. Стъпките са тези от README („Как се изгражда и пуска“), с една
+# разлика: стойностите в .env са създадени с `openssl rand -hex 32` вместо с `node -e`, защото
+# Node.js на машината няма (README е поправен в същия commit).
+#
+# Среда: Windows 11 Pro 25H2 (компилация 26200.9457) · WSL 3.0.5.0 · Docker 29.10.2 ·
+# Docker Compose v5.8.1
+#
+# Команди: git clone https://github.com/lagadov/energo-otchet.git → cp .env.example .env →
+# три стойности с openssl → docker compose up --build -d
+
+$ docker compose ps
+NAME                        IMAGE                                                                                        COMMAND                  SERVICE     CREATED         STATUS                   PORTS
+energo-otchet-baza-1        postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71   "sh /usr/local/bin/p…"   baza        2 minutes ago   Up 2 minutes (healthy)   5432/tcp
+energo-otchet-simulator-1   energo-otchet/usluga:local                                                                   "docker-entrypoint.s…"   simulator   2 minutes ago   Up 2 minutes (healthy)   3000/tcp
+energo-otchet-tablo-1       energo-otchet/tablo:local                                                                    "/docker-entrypoint.…"   tablo       2 minutes ago   Up 2 minutes (healthy)   127.0.0.1:8080->80/tcp
+energo-otchet-usluga-1      energo-otchet/usluga:local                                                                   "docker-entrypoint.s…"   usluga      2 minutes ago   Up 2 minutes (healthy)   127.0.0.1:3000->3000/tcp
+
+$ bash scripts/proverka-sistema.sh
+1. Здравна проверка на услугата
+{"status":"ok"}
+2. Показание с ключ през таблото (nginx → услуга → база)
+{"status":"zapisano"}
+2а. Показание без ключ трябва да бъде отказано с 401 (S1, ADR-0004)
+401 — правилно
+
+3. Невалидно показание трябва да бъде отказано с 400
+400 — правилно
+4. Симулаторът изпраща показания
+електромери от симулатора: 5
+5. Таблото отговаря със страницата на приложението
+таблото е достъпно
+ПРОВЕРКАТА МИНА
+
+# Таблото на http://localhost:8080 е отворено в браузъра и показва консумацията — по думите на
+# автора; не е машинен запис.
